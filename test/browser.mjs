@@ -11,7 +11,8 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({
   headless: true,
-  args: ['--use-fake-device-for-media-stream'],
+  channel: 'chromium',
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
 });
 
@@ -102,6 +103,25 @@ try {
   await host.getByText('128 · 36 · 0').waitFor();
   await viewer.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
+  await host.locator('#capability').selectOption('files');
+  await host.locator('#create').click();
+  await invitation.waitFor({ state: 'visible' });
+  await viewer.goto(await invitation.inputValue());
+  await viewer.locator('#join').click();
+  await host.locator('#approve').click();
+  await host.locator('#file-shelf').waitFor({ state: 'visible' });
+  const payload = Buffer.alloc(91_234, 0x5a);
+  await host.locator('[data-file=input]').setInputFiles({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: payload });
+  await host.locator('[data-file=offer]').click();
+  await viewer.locator('[data-file=accept]').click();
+  await viewer.locator('[data-file=save]').waitFor();
+  const downloadEvent = viewer.waitForEvent('download');
+  await viewer.locator('[data-file=save]').click();
+  const download = await downloadEvent;
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  assert.deepEqual(Buffer.concat(chunks), payload);
+  assert.equal(download.suggestedFilename(), 'sample.bin');
   assert.deepEqual(pageErrors, []);
   console.log('Browser integration passed: pairing, approval, real WebRTC synthetic video, stop, re-pair, decline.');
 } finally {

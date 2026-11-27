@@ -1,4 +1,5 @@
 import { QrCode } from './vendor/qrcode.mjs';
+import { FileShelf } from './files.mjs';
 import { ControlSurface } from './controls.mjs';
 import { DisplayPeer } from './peer.mjs';
 
@@ -42,6 +43,12 @@ function control(action, data, current = session) {
 function terminateSignal(current) {
   if (current) return api(endpoint('close', current), { body: {}, secret: current.secret, keepalive: true }).catch(() => {});
 }
+const channelLabels = { controls: 'secondlife-midi-v1', files: 'secondlife-files-v1' };
+
+function attachChannel(capability, channel) {
+  return capability === 'files' ? new FileShelf($('file-shelf'), channel) : new ControlSurface(role, channel, status);
+}
+
 function setupPeer() {
   if (peer) return peer;
   const current = session;
@@ -66,10 +73,10 @@ function setupPeer() {
     },
     onError: (error) => { if (session === current) void finish('Signaling failed: ' + error.message, true); },
   });
-  if (current.capability === 'controls' && role === 'host') {
+  if (channelLabels[current.capability] && role === 'host') {
     peer.pc.ondatachannel = ({ channel }) => {
-      if (channel.label !== 'secondlife-midi-v1' || controls || session !== current) { channel.close(); return; }
-      controls = new ControlSurface(role, channel, status);
+      if (channel.label !== channelLabels[current.capability] || controls || session !== current) { channel.close(); return; }
+      controls = attachChannel(current.capability, channel);
     };
   }
   return peer;
@@ -170,11 +177,11 @@ function startPolling() {
             if (current.capability === 'display') {
               status('Host approved your device. Waiting for the display.');
             } else {
-              if (current.capability === 'controls') {
-                const channel = await setupPeer().startControls();
+              if (channelLabels[current.capability]) {
+                const channel = await setupPeer().startChannel(channelLabels[current.capability]);
                 if (session !== current) return;
-                controls = new ControlSurface(role, channel, status);
-                status('Use the pads or sliders to send MIDI controls.');
+                controls = attachChannel(current.capability, channel);
+                status(current.capability === 'files' ? 'Choose a file to offer.' : 'Use the pads or sliders to send MIDI controls.');
               } else {
               $('capture').textContent = 'Start ' + current.capability;
               $('capture').disabled = false;

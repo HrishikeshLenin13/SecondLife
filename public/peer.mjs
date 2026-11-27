@@ -25,8 +25,8 @@ export class DisplayPeer {
     return this.outbound;
   }
 
-  async startControls() {
-    const channel = this.pc.createDataChannel('secondlife-midi-v1', { ordered: true });
+  async startChannel(label) {
+    const channel = this.pc.createDataChannel(label, { ordered: true });
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
     await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });

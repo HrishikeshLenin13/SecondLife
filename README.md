@@ -58,6 +58,10 @@ These modes deliver media to the browser host. Applications that require a syste
 
 Choose **Use device as MIDI control surface**. After pairing, the device has eight pads and two continuous sliders. The host displays incoming messages immediately. Click **Connect MIDI output** and select an existing port to route the messages to a DAW or editing application. On macOS you can enable an IAC bus in Audio MIDI Setup. Pads send notes 36–43 on channel 1. Sliders send CC 16 and CC 17. On compatible phones, **Use tilt** maps orientation to CC 16 after permission. Sensor support can require trusted HTTPS.
 
+## Share a file
+
+Select **Share files between devices**, pair, then choose a file on either device. The other person sees its name and size, accepts it and selects **Save**. The ordered WebRTC channel carries up to 64 MiB per file. Only the selected file is shared.
+
 ## How it works
 
 - A small Node server handles local device pairing and exchanges signaling messages.

@@ -23,7 +23,7 @@ export class Broker {
   }
 
   create(capability = 'display') {
-    if (!['display', 'camera', 'microphone', 'controls'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
+    if (!['display', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
     this.sweep();
     if (this.sessions.size >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
     const s = {
