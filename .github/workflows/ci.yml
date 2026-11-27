@@ -43,7 +43,60 @@ jobs:
           go build -o "$RUNNER_TEMP/secondlife-display" .
       - name: Verify monitor creation and removal
         run: '"$RUNNER_TEMP/secondlife-display" -smoke'
+      - name: Collect native binary notices
+        working-directory: native/macdisplay
+        run: |
+          mkdir -p "$RUNNER_TEMP/helper/licenses"
+          cp "$RUNNER_TEMP/secondlife-display" "$RUNNER_TEMP/helper/"
+          cp "$(go env GOROOT)/LICENSE" "$RUNNER_TEMP/helper/licenses/Go-LICENSE"
+          for module in github.com/go-macos/virtualdisplay github.com/go-macos/objc github.com/ebitengine/purego; do
+            directory=$(go list -m -f '{{.Dir}}' "$module")
+            cp "$directory/LICENSE" "$RUNNER_TEMP/helper/licenses/${module##*/}-LICENSE"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: secondlife-display-${{ runner.os }}-${{ runner.arch }}
-          path: ${{ runner.temp }}/secondlife-display
+          path: ${{ runner.temp }}/helper/
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish beta]')
+    needs: [test, browser, mac-display]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'macOS'
+        uses: actions/download-artifact@v4
+        with:
+          name: secondlife-display-${{ runner.os }}-${{ runner.arch }}
+          path: helper
+      - run: python scripts/package.py
+        env:
+          SECOND_LIFE_HELPER: ${{ github.workspace }}/helper/secondlife-display
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ runner.os }}-${{ runner.arch }}
+          path: dist/
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SecondLife $version" --notes-file docs/release-notes.md dist/*.zip dist/*.sha256

@@ -2,11 +2,11 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SecondLife — Receiver</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head>
 <body data-role="viewer">
-  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div><div class="top-meta"><span class="pill"><span class="dot"></span> RECEIVER</span><span class="version">v0.1 preview</span></div></header>
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div><div class="top-meta"><span class="pill"><span class="dot"></span> RECEIVER</span><span class="version">v0.2 beta</span></div></header>
   <main class="receiver-shell">
     <section id="join-card" class="card join-card">
-      <span class="section-label">DISPLAY RECEIVER</span>
-      <h1>Make this a screen<span class="accent">.</span></h1>
+      <span class="section-label">PAIR DEVICE</span>
+      <h1>Connect to the host<span class="accent">.</span></h1>
       <p>Open the one-time invitation from your host computer. The host must approve this device before any video appears.</p>
       <form id="join-form"><label for="invitation">Invitation link</label><input id="invitation" required type="url" autocomplete="off" placeholder="http://192.168…/view#…"><button class="button primary full" id="join">Request connection</button></form>
       <div id="viewer-code-panel" class="approval" hidden><span class="section-label">PAIRING REQUEST</span><p>Verify that this code matches the host.</p><output id="viewer-code" class="pair-code"></output></div>
@@ -15,7 +15,7 @@
       <p class="hint">Use only with devices and a network you trust.</p>
     </section>
     <section class="card receiver-card" id="receiver-card" hidden>
-      <div class="card-header"><div><span class="section-label">LIVE / DISPLAY</span><h2>SecondLife receiver</h2></div><div id="receiver-state" class="pill"><span class="dot"></span> CONNECTING</div></div>
+      <div class="card-header"><div><span class="section-label">PAIRED DEVICE</span><h2>SecondLife receiver</h2></div><div id="receiver-state" class="pill"><span class="dot"></span> CONNECTING</div></div>
       <div class="preview receiver-preview"><div class="preview-empty" id="placeholder"><strong>Waiting for the host</strong><span>Choose a screen or window on your host computer.</span></div><video id="video" autoplay muted playsinline controls hidden></video></div>
       <section id="midi-device" hidden><h3>Control surface</h3><div id="pads"></div><label>Controller 16 <input type="range" min="0" max="127" data-cc="16"></label><label>Controller 17 <input type="range" min="0" max="127" data-cc="17"></label><button id="enable-tilt" class="button secondary">Use tilt for controller 16</button></section>
       <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>

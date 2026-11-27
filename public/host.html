@@ -8,17 +8,13 @@
 <body data-role="host">
   <header class="topbar">
     <div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div>
-    <div class="top-meta"><span class="pill"><span class="dot"></span> LOCAL HOST</span><span class="version">v0.1 preview</span></div>
+    <div class="top-meta"><span class="pill"><span class="dot"></span> LOCAL HOST</span><span class="version">v0.2 beta</span></div>
   </header>
   <main class="shell">
-    <section class="hero">
-      <span class="eyebrow">CAPABILITY 001 / DISPLAY</span>
-      <h1>Another screen.<br><span class="muted-heading">Already yours.</span></h1>
-      <p>Share a window or display with the phone, tablet or computer sitting right next to you.</p>
-    </section>
+    <section class="hero"><h1>Connect a device</h1><p>Choose a function and open the invitation on your spare phone, tablet, or computer.</p></section>
     <div class="grid">
       <section class="card preview-card">
-        <div class="card-header"><div><span class="section-label">01 / SOURCE</span><h2>Media stream</h2></div><span id="stream-badge" class="pill"><span class="dot dim"></span> STANDBY</span></div>
+        <div class="card-header"><div><span class="section-label">HOST</span><h2>Media stream</h2></div><span id="stream-badge" class="pill"><span class="dot dim"></span> STANDBY</span></div>
         <div class="preview" id="preview">
           <div class="preview-empty" id="placeholder">
             <svg width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true"><rect x="2" y="2" width="43" height="32" rx="5" stroke="currentColor" stroke-width="2"/><path d="M14 42h19M23 34v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="42" y="20" width="20" height="30" rx="4" fill="#0c1115" stroke="currentColor" stroke-width="2"/><path d="M49 45h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -28,14 +24,14 @@
         </div>
         <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
         <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>
-      <div class="preview-footer"><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Choose screen <span aria-hidden="true">↗</span></button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
+      <button id="exit-studio" class="button secondary">Exit clean output</button><div class="preview-footer"><button id="studio" hidden class="button secondary">Clean camera output</button><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Choose screen <span aria-hidden="true">↗</span></button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
       </section>
       <section class="card pair-card">
-        <div class="card-header"><div><span class="section-label">02 / CONNECTION</span><h2>Pair a device</h2></div><span class="tiny">One receiver</span></div>
+        <div class="card-header"><div><span class="section-label">PAIRING</span><h2>Pair a device</h2></div><span class="tiny">One receiver</span></div>
         <div class="steps">
           <div><span class="step-index">1</span><div><strong>Same Wi-Fi</strong><p>Connect your spare device to your host's trusted local network.</p></div></div>
           <div><span class="step-index">2</span><div><strong>Open your invitation</strong><p>Create a one-time link and open it in the spare device's browser.</p></div></div>
-          <div><span class="step-index">3</span><div><strong>Approve and share</strong><p>Verify the displayed code, then choose a screen or window to stream.</p></div></div>
+          <div><span class="step-index">3</span><div><strong>Approve and share</strong><p>Match the displayed code, then start the selected function.</p></div></div>
         </div>
         <div class="pair-actions">
           <label for="capability">Device function</label>

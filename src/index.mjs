@@ -3,6 +3,7 @@ import { createServer as httpsServer } from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { Broker, BrokerError } from './broker.mjs';
 
@@ -133,6 +134,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
 
 export async function main() {
   const { values } = parseArgs({ options: {
+    open: { type: 'boolean', default: false },
     lan: { type: 'boolean', default: false },
     port: { type: 'string', default: '4821' },
     'tls-cert': { type: 'string' },
@@ -140,7 +142,7 @@ export async function main() {
     help: { type: 'boolean', short: 'h' },
   }});
   if (values.help) {
-    console.log('Usage: npm start -- [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE]');
+    console.log('Usage: npm start -- [--open] [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE]');
     return;
   }
   const port = Number(values.port);
@@ -157,8 +159,17 @@ export async function main() {
   });
   server.listen(port, values.lan ? '0.0.0.0' : '127.0.0.1', () => {
     const protocol = tls ? 'https' : 'http';
-    console.log('\n  SecondLife  •  Screen viewing preview');
-    console.log('  Host: ' + protocol + '://localhost:' + port + '/host');
+    console.log('\n  SecondLife  •  Local hardware sharing');
+    const url = protocol + '://localhost:' + port + '/host';
+    console.log('  Host: ' + url);
+    if (values.open) {
+      const opener = { darwin: 'open', win32: 'explorer.exe', linux: 'xdg-open' }[process.platform];
+      if (opener) {
+        const child = spawn(opener, [url], { stdio: 'ignore', detached: true });
+        child.on('error', () => console.log('Open the printed host URL in a browser.'));
+        child.unref();
+      }
+    }
     if (values.lan) {
       console.log('  Receivers: ' + (addresses.map((a) => protocol + '://' + a + ':' + port + '/view').join(', ') || 'No LAN IPv4 address found'));
       if (!tls) console.log('  Use only on a trusted private network; HTTP signaling is not authenticated against network interception.');

@@ -1,0 +1,90 @@
+"""Build and verify a redistributable host from the runner's installed Node."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = json.loads((ROOT / 'package.json').read_text())['version']
+HOST = platform.system()
+ARCH = subprocess.check_output(['node', '-p', 'process.arch'], text=True).strip()
+DIST = ROOT / 'dist'
+DIST.mkdir(exist_ok=True)
+
+def launch_file(path, content):
+    path.write_text(content, encoding='utf-8')
+    path.chmod(0o755)
+
+def smoke(folder, exe):
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    process = subprocess.Popen([str(folder / exe), 'bin/secondlife.mjs', '--port', str(port)], cwd=folder)
+    try:
+        for attempt in range(100):
+            if process.poll() is not None:
+                raise RuntimeError('Packaged server exited during startup')
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/host', timeout=2) as response:
+                    assert b'Pair a device' in response.read()
+                return
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError('Packaged server did not start')
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+with tempfile.TemporaryDirectory() as temp:
+    base = Path(temp)
+    app = base / 'SecondLife'
+    app.mkdir()
+    for item in ['src', 'public', 'bin', 'docs']:
+        shutil.copytree(ROOT / item, app / item)
+    for item in ['README.md', 'THIRD_PARTY.md', 'LICENSE', 'package.json']:
+        shutil.copy2(ROOT / item, app / item)
+    notices = app / 'licenses'
+    notices.mkdir()
+    exe = 'node.exe' if HOST == 'Windows' else 'node'
+    runtime = Path(subprocess.check_output(['node', '-p', 'process.execPath'], text=True).strip())
+    shutil.copy2(runtime, app / exe)
+    node_version = subprocess.check_output(['node', '--version'], text=True).strip()
+    with urllib.request.urlopen(f'https://raw.githubusercontent.com/nodejs/node/{node_version}/LICENSE', timeout=30) as response:
+        (notices / 'Node-LICENSE').write_bytes(response.read())
+    if HOST == 'Windows':
+        launch_file(app / 'Start on Wi-Fi.cmd', '@echo off\ncd /d "%~dp0"\nnode.exe bin\\secondlife.mjs --lan --open\npause\n')
+    else:
+        launch_file(app / ('Start on Wi-Fi.command' if HOST == 'Darwin' else 'start-on-wifi.sh'),
+                    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node bin/secondlife.mjs --lan --open\n')
+    if HOST == 'Darwin':
+        helper = Path(os.environ['SECOND_LIFE_HELPER'])
+        shutil.copy2(helper, app / 'secondlife-display')
+        (app / 'secondlife-display').chmod(0o755)
+        shutil.copytree(helper.parent / 'licenses', notices / 'display')
+        launch_file(app / 'Start extended monitor.command',
+                    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./secondlife-display\n')
+    label = {'Windows': 'windows', 'Linux': 'linux', 'Darwin': 'macos'}[HOST]
+    archive = DIST / f'SecondLife-{VERSION}-{label}-{ARCH}.zip'
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        for path in sorted(app.rglob('*')):
+            if path.is_file():
+                bundle.write(path, path.relative_to(base))
+    check = base / 'extracted build'
+    with zipfile.ZipFile(archive) as bundle:
+        bundle.extractall(check)
+        for item in bundle.infolist():
+            mode = item.external_attr >> 16
+            if mode and HOST != 'Windows':
+                (check / item.filename).chmod(mode & 0o777)
+    smoke(check / 'SecondLife', exe)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n')
+    print(archive.name, digest)

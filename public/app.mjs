@@ -58,6 +58,7 @@ function setupPeer() {
     onStream: (media) => {
       video.srcObject = media;
       video.hidden = false;
+      if (role === 'host' && current.capability === 'camera') show('studio', true);
       show('placeholder', false);
       if ($('fullscreen')) $('fullscreen').disabled = false;
       if (current.capability === 'speakers') status('Tab audio connected. Use the player volume control to listen.');
@@ -113,6 +114,8 @@ async function finish(message, error = false, notify = true) {
   lastState = null;
   clearMedia();
   if (role === 'host') {
+    document.body.classList.remove('studio'); show('studio', false);
+    video.controls = true;
     $('create').disabled = false;
     $('address').disabled = false;
     $('capability').disabled = false;
@@ -222,6 +225,18 @@ function startPolling() {
 }
 
 async function hostInit() {
+  $('studio').addEventListener('click', () => {
+    document.body.classList.add('studio'); video.controls = false;
+    $('exit-studio').focus();
+  });
+  const exitStudio = () => {
+    document.body.classList.remove('studio'); video.controls = true;
+    $('studio').focus();
+  };
+  $('exit-studio').addEventListener('click', exitStudio);
+  addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.body.classList.contains('studio')) exitStudio();
+  });
   $('create').addEventListener('click', async () => {
     $('create').disabled = true; $('address').disabled = true;
     const capability = $('capability').value;

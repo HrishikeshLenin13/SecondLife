@@ -1,23 +1,20 @@
-# Architecture and scope
+# Capability protocol
 
-## Product principles
+The host creates an expiring session on loopback with a capability name. A single peer redeems its invitation and both devices display the same verification code. The host approves before the broker accepts signaling. Each endpoint polls with its own in-memory bearer credential. SDP offers originate at the sending endpoint. Answers and ICE candidates complete the direct WebRTC connection.
 
-- The host always decides which capability to share and when to stop.
-- Work on the owner's devices, local-first; no mandatory account or remote relay.
-- No unattended remote administration, shell execution or filesystem access.
-- Be explicit about operating-system limitations. Screen viewing is not a native extended desktop.
-- Each hardware capability will be an opt-in adapter with documented permissions, supported platforms and a test suite.
+| Capability | Offerer | Payload |
+| --- | --- | --- |
+| display | Host | Selected display video track |
+| speakers | Host | Audio track from the chosen browser tab |
+| camera | Device | Camera video track |
+| microphone | Device | Microphone audio track |
+| controls | Device | Ordered channel named secondlife-midi-v1 |
+| files | Device | Ordered bidirectional channel named secondlife-files-v1 |
 
-## First milestone: screen viewing
+A control message contains one three-byte MIDI message encoded as JSON. The host accepts note on/off for notes 36–43 or control changes for CC 16–17. Device tilt is converted to CC 16 at the source. The host user selects the MIDI output.
 
-A Node.js host serves a host control page on loopback, plus a receiver page reachable on the local network when explicitly enabled. An ephemeral, unguessable invitation pairs a single receiver after host approval. The browser's screen picker determines the actual source. A WebRTC connection transports media directly between the devices; the host only brokers signaling.
+File offers contain a name and size. Acceptance enables 16 KiB binary chunks and a shorter final chunk. End-of-transfer is valid only when the announced size matches received bytes. The recipient explicitly saves the assembled file. The beta limits each transfer to 64 MiB.
 
-The initial transport is intentionally small and auditable. The prototype has no external dependencies and does not rely on public STUN/TURN or a hosted backend. Local-network restrictions, browser support and OS permissions can affect connectivity.
+The optional macOS helper owns one virtual display for its process lifetime. The browser captures that display through the ordinary system picker. Closing the helper releases the display.
 
-## Roadmap (not yet implemented)
-
-1. Real-device compatibility matrix and latency measurements.
-2. Native host integration for a genuine additional virtual monitor.
-3. Platform-specific virtual camera and audio adapters.
-4. A versioned capability API and conformance tests.
-5. Plugin SDK for creative control surfaces and sensors.
+Each new capability needs a broker entry, a sender and receiver implementation, permission handling, session teardown, and an integration check covering its normal entry point. HTTP mode is limited to trusted local networks. Use trusted HTTPS for authenticated transport.

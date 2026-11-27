@@ -6,13 +6,15 @@
 
 **Another screen. Already yours.**
 
-Turn a spare phone, tablet, or laptop into a viewer for a screen or window on your computer. No required cloud account, subscription, or server-side video relay.
+Use a spare device as a display, camera, microphone, speaker, or MIDI control surface. Transfer a selected file over the same pairing system. No required cloud account, subscription, or server-side video relay.
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
 </div>
 
 ## Quick start
+
+Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On macOS the separate **Start extended monitor** launcher adds a display. The beta archives are unsigned.
 
 With Node.js and Git installed, you can launch directly from GitHub:
 
@@ -58,7 +60,7 @@ This experimental adapter uses private CoreGraphics interfaces through [virtuald
 
 Choose **Send device camera to computer** or **Send device microphone to computer** before creating an invitation. For Wi-Fi capture the receiving device must trust the host HTTPS certificate. Approve the device, then tap **Start camera** or **Start microphone** on that device. Grant the requested browser permission. Video appears on the host. Use the host player volume control to hear audio. Disconnect on either device to stop capture.
 
-These modes deliver media to the browser host. Applications that require a system camera need a virtual-camera bridge.
+For a conferencing app, select **Clean camera output** on the host, capture that browser window in OBS, then start OBS Virtual Camera and choose it in your conferencing app. Escape leaves clean output. See the [OBS Virtual Camera guide](https://obsproject.com/kb/virtual-camera-guide). Camera and microphone pairing are separate sessions.
 
 ## Use a phone as a control surface
 
