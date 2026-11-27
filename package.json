@@ -1,0 +1,14 @@
+{
+  "name": "secondlife",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Give the devices you already own a second life.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check src/index.mjs && node --check src/broker.mjs && node --check public/app.mjs && node --check public/peer.mjs && npm test"
+  }
+}
