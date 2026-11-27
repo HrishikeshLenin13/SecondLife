@@ -11,6 +11,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({
   headless: true,
+  args: ['--use-fake-device-for-media-stream'],
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
 });
 
@@ -65,6 +66,22 @@ try {
   await host.locator('#approval').waitFor({ state: 'visible' });
   await host.getByRole('button', { name: 'Decline' }).click();
   await viewer.getByText('The host declined this connection.').waitFor({ state: 'visible' });
+  await viewer.context().grantPermissions(['camera', 'microphone'], { origin: base });
+  for (const capability of ['camera', 'microphone']) {
+    await host.locator('#capability').selectOption(capability);
+    await host.locator('#create').click();
+    await invitation.waitFor({ state: 'visible' });
+    await viewer.goto(await invitation.inputValue());
+    await viewer.locator('#join').click();
+    await host.locator('#approve').click();
+    await viewer.locator('#capture').click();
+    await host.waitForFunction(kind => {
+      const player = document.querySelector('video');
+      return player.currentTime > 0 && player.srcObject?.getTracks().some(track => track.kind === kind && track.readyState === 'live');
+    }, capability === 'camera' ? 'video' : 'audio', { timeout: 20_000 });
+    await viewer.locator('#disconnect').click();
+    await host.locator('#create:enabled').waitFor();
+  }
   assert.deepEqual(pageErrors, []);
   console.log('Browser integration passed: pairing, approval, real WebRTC synthetic video, stop, re-pair, decline.');
 } finally {

@@ -61,7 +61,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), display-capture=(self)');
+    res.setHeader('Permissions-Policy', req.url?.split('?')[0] === '/view' ? 'camera=(self), microphone=(self), geolocation=(), display-capture=()' : 'camera=(), microphone=(), geolocation=(), display-capture=(self)');
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
       const port = req.socket.localPort;
@@ -94,8 +94,8 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure });
       }
       if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
-        await body(req);
-        return json(res, 201, broker.create());
+        const data = await body(req);
+        return json(res, 201, broker.create(data.capability));
       }
       const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close)$/);
       if (!match) throw new BrokerError(404, 'Endpoint not found.');

@@ -44,13 +44,14 @@ function setupPeer() {
   if (peer) return peer;
   const current = session;
   peer = new DisplayPeer({
-    role,
+    role: current.capability === 'display' ? role : (role === 'host' ? 'viewer' : 'host'),
     send: (message) => control('signal', message, current),
     onStream: (media) => {
       video.srcObject = media;
       video.hidden = false;
       show('placeholder', false);
-      $('fullscreen').disabled = false;
+      if ($('fullscreen')) $('fullscreen').disabled = false;
+      if (current.capability === 'microphone') status('Microphone connected. Use the player volume control to listen.');
       video.play().catch(() => status('Tap the video play button to view.'));
     },
     onConnection: (state) => {
@@ -90,12 +91,14 @@ async function finish(message, error = false, notify = true) {
   if (role === 'host') {
     $('create').disabled = false;
     $('address').disabled = false;
+    $('capability').disabled = false;
     $('share').disabled = true;
     show('share'); show('stop', false);
     show('invite-panel', false); show('approval', false); show('end', false);
     $('invite').value = ''; $('code').textContent = '';
     badge('stream-badge', 'STANDBY', false);
   } else {
+    show('capture', false);
     show('join-card'); show('receiver-card', false); show('viewer-code-panel', false); show('leave', false);
     $('join').disabled = false; $('invitation').value = ''; $('invitation').disabled = false; $('fullscreen').disabled = true;
   }
@@ -145,11 +148,24 @@ function startPolling() {
         if (result.state === 'approved') {
           if (role === 'host') {
             show('approval', false); $('code').textContent = '';
-            $('share').disabled = false;
-            status('Device approved. Choose a screen or window to begin.');
+            if (current.capability === 'display') {
+              $('share').disabled = false;
+              status('Device approved. Choose a screen or window to begin.');
+            } else {
+              show('share', false);
+              setupPeer(); startStats();
+              status('Waiting for your paired device to start its ' + current.capability + '.');
+            }
           } else {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
-            status('Host approved your device. Waiting for the display.');
+            if (current.capability === 'display') {
+              status('Host approved your device. Waiting for the display.');
+            } else {
+              $('capture').textContent = 'Start ' + current.capability;
+              $('capture').disabled = false;
+              show('capture');
+              status('Host approved. Start your ' + current.capability + ' when ready.');
+            }
             setupPeer(); startStats();
           }
         }
@@ -176,9 +192,15 @@ function startPolling() {
 async function hostInit() {
   $('create').addEventListener('click', async () => {
     $('create').disabled = true; $('address').disabled = true;
+    const capability = $('capability').value;
+    $('capability').disabled = true;
     try {
-      const data = await api('/api/host/session', { body: {} });
-      session = { id: data.id, secret: data.hostToken };
+      const address = new URL($('address').value);
+      if (capability !== 'display' && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
+        throw new Error('Start the host with a trusted HTTPS certificate for camera or microphone pairing over Wi-Fi.');
+      }
+      const data = await api('/api/host/session', { body: { capability } });
+      session = { id: data.id, secret: data.hostToken, capability };
       const url = new URL('/view', $('address').value);
       url.hash = data.id + '.' + data.invite;
       const qr = QrCode.encodeText(url.href, QrCode.Ecc.MEDIUM);
@@ -271,15 +293,45 @@ async function viewerJoin(value) {
   try {
     const { id, invite } = readInvitation(value);
     const data = await api('/api/session/' + id + '/join', { body: { invite } });
-    session = { id, secret: data.viewerToken };
+    session = { id, secret: data.viewerToken, capability: data.capability };
     $('invitation').value = '';
     $('viewer-code').textContent = data.code;
     show('viewer-code-panel'); show('leave');
-    status('Waiting for host approval…');
+    status('Pairing for ' + data.capability + '. Waiting for host approval…');
     startPolling();
   } catch (error) { status(error.message, true); $('join').disabled = false; $('invitation').disabled = false; }
 }
+async function startDeviceCapture() {
+  const current = session;
+  if (!current || lastState !== 'approved' || !['camera', 'microphone'].includes(current.capability)) return;
+  const camera = current.capability === 'camera';
+  $('capture').disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open a trusted HTTPS invitation on this device.');
+    const media = await navigator.mediaDevices.getUserMedia({
+      video: camera ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } : false,
+      audio: !camera,
+    });
+    if (session !== current) { media.getTracks().forEach(track => track.stop()); return; }
+    stream = media;
+    for (const track of media.getTracks()) track.addEventListener('ended', () => {
+      if (session === current) void finish('Device capture ended.');
+    }, { once: true });
+    // Local monitoring of the microphone would cause acoustic feedback.
+    if (camera) { video.srcObject = media; video.hidden = false; show('placeholder', false); }
+    else $('placeholder').querySelector('strong').textContent = 'Microphone active';
+    show('capture', false);
+    await setupPeer().publish(media, current.capability);
+    status('Sharing your ' + current.capability + '. Disconnect to stop.');
+  } catch (error) {
+    if (current !== session) return;
+    if (stream) await finish(error.message, true);
+    else { $('capture').disabled = false; status(error.message, true); }
+  }
+}
+
 function viewerInit() {
+  $('capture').addEventListener('click', () => void startDeviceCapture());
   $('join-form').addEventListener('submit', (event) => { event.preventDefault(); void viewerJoin($('invitation').value); });
   $('leave').addEventListener('click', () => void finish('Connection cancelled.'));
   $('disconnect').addEventListener('click', () => void finish('Disconnected.'));

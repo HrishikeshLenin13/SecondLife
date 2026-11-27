@@ -48,12 +48,18 @@ Move a window onto the **SecondLife** monitor using macOS Displays settings, the
 
 This experimental adapter uses private CoreGraphics interfaces through [virtualdisplay](https://github.com/go-macos/virtualdisplay). OS updates can affect compatibility. Use `npm run display:mac -- -smoke` to check creation and cleanup on your Mac.
 
+## Use a spare camera or microphone
+
+Choose **Send device camera to computer** or **Send device microphone to computer** before creating an invitation. For Wi-Fi capture the receiving device must trust the host HTTPS certificate. Approve the device, then tap **Start camera** or **Start microphone** on that device. Grant the requested browser permission. Video appears on the host. Use the host player volume control to hear audio. Disconnect on either device to stop capture.
+
+These modes deliver media to the browser host. Applications that require a system camera need a virtual-camera bridge.
+
 ## How it works
 
 - A small Node server handles local device pairing and exchanges signaling messages.
 - Invitations are single-use, random, and expire after ten minutes. Host approval is mandatory.
-- WebRTC transports video directly between paired browsers; no external STUN/TURN or relay is configured.
-- The host picks exactly what to share. Audio, files, remote input and arbitrary command execution are not part of this prototype.
+- WebRTC transports the selected media directly between paired browsers; no external STUN/TURN or relay is configured.
+- The sending device chooses when its display, camera or microphone becomes available. Each invitation grants a single capability.
 - No production runtime dependencies.
 
 ## Status and limitations

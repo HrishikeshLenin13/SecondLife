@@ -42,7 +42,7 @@ test('host pages and static assets are served with restrictive response headers'
     assert.equal(res.status, 200, path);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
-    assert.match(res.headers.get('permissions-policy'), /camera=\(\)/);
+    assert.equal(res.headers.get('permissions-policy').includes('camera=(self)'), path === '/view');
   }
   const info = await (await fetch(base + '/api/host/info')).json();
   assert.deepEqual(info, { addresses: [], lan: false, secure: false });

@@ -25,10 +25,11 @@ export class DisplayPeer {
     return this.outbound;
   }
 
-  async publish(stream) {
+  async publish(stream, capability = 'display') {
     if (this.role !== 'host') throw new Error('Only the host can publish a display.');
-    for (const track of stream.getVideoTracks()) {
-      track.contentHint = 'detail';
+    const tracks = capability === 'microphone' ? stream.getAudioTracks() : stream.getVideoTracks();
+    for (const track of tracks) {
+      if (track.kind !== 'audio') track.contentHint = capability === 'camera' ? 'motion' : 'detail';
       this.pc.addTrack(track, stream);
     }
     const offer = await this.pc.createOffer();
