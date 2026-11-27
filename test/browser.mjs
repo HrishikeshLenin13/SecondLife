@@ -68,6 +68,7 @@ try {
   await viewer.getByText('The host declined this connection.').waitFor({ state: 'visible' });
   await viewer.context().grantPermissions(['camera', 'microphone'], { origin: base });
   for (const capability of ['camera', 'microphone']) {
+    console.log('Checking ' + capability);
     await host.locator('#capability').selectOption(capability);
     await host.locator('#create').click();
     await invitation.waitFor({ state: 'visible' });
@@ -78,7 +79,15 @@ try {
     await host.waitForFunction(kind => {
       const player = document.querySelector('video');
       return player.currentTime > 0 && player.srcObject?.getTracks().some(track => track.kind === kind && track.readyState === 'live');
-    }, capability === 'camera' ? 'video' : 'audio', { timeout: 20_000 });
+    }, capability === 'camera' ? 'video' : 'audio', { timeout: 20_000 }).catch(async error => {
+      for (const page of [host, viewer]) console.log(await page.evaluate(() => {
+        const player = document.querySelector('video');
+        return { status: [...document.querySelectorAll('[role=status]')].map(el => el.textContent),
+          time: player.currentTime, ready: player.readyState, paused: player.paused,
+          tracks: player.srcObject?.getTracks().map(t => [t.kind, t.readyState, t.muted]) };
+      }));
+      throw error;
+    });
     await viewer.locator('#disconnect').click();
     await host.locator('#create:enabled').waitFor();
   }
