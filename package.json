@@ -12,6 +12,7 @@
     "start": "node src/index.mjs",
     "test": "node --test test/broker.test.mjs test/http.test.mjs test/peer.test.mjs",
     "check": "node --check src/index.mjs && node --check src/broker.mjs && node --check public/app.mjs && node --check public/peer.mjs && npm test",
-    "test:browser": "node test/browser.mjs"
+    "test:browser": "node test/browser.mjs",
+    "display:mac": "go -C native/macdisplay run -mod=mod ."
   }
 }

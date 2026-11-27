@@ -27,3 +27,21 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.62.1
       - run: npx playwright install chromium --with-deps
       - run: npm run test:browser
+  mac-display:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build native display helper
+        working-directory: native/macdisplay
+        run: |
+          go mod tidy
+          go fmt ./...
+          go vet ./...
+          go build -o "$RUNNER_TEMP/secondlife-display" .
+          cat go.sum
+      - name: Verify monitor creation and removal
+        run: '"$RUNNER_TEMP/secondlife-display" -smoke'

@@ -36,6 +36,18 @@ npm start -- --lan
 
 For a same-computer test, use the default loopback-only mode and open the invitation in a second browser tab.
 
+## Extend a Mac desktop
+
+On a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
+
+```bash
+npm run display:mac
+```
+
+Move a window onto the **SecondLife** monitor using macOS Displays settings, then choose that monitor in the host screen picker. Keep the helper running while you work. Ctrl+C removes the monitor. For a smaller display, pass `-- -width 1280 -height 720`. The first run downloads the pinned Go dependencies.
+
+This experimental adapter uses private CoreGraphics interfaces through [virtualdisplay](https://github.com/go-macos/virtualdisplay). OS updates can affect compatibility. Use `npm run display:mac -- -smoke` to check creation and cleanup on your Mac.
+
 ## How it works
 
 - A small Node server handles local device pairing and exchanges signaling messages.
@@ -46,7 +58,7 @@ For a same-computer test, use the default loopback-only mode and open the invita
 
 ## Status and limitations
 
-**v0.1 is a screen-viewing prototype, not a native extended display.** It can mirror a screen or selected window, including an existing additional display if your system already has one. It does not create a new virtual desktop, webcam, microphone, game controller or other native device yet.
+The browser host shares a selected window or display. The optional macOS helper creates an additional display. Windows and Linux hosts can share existing displays.
 
 - The host must be on localhost (or configured with valid HTTPS). Modern Chromium-based desktop browsers are the initial target.
 - Different browsers and local-network configurations may behave differently. Wi-Fi client isolation can prevent direct connections. The UI does not claim measured latency before real-device tests.
@@ -83,7 +95,7 @@ On Linux, use `npx playwright install chromium --with-deps` if additional system
 - [x] Host-controlled session approval and termination.
 - [ ] Confirm playback and pairing across real phones, tablets and desktop operating systems.
 - [ ] Add local QR-code invitations and a native host application.
-- [ ] Implement genuine extended desktop integration for one host operating system.
+- [x] Add an experimental macOS virtual display helper with a lifecycle smoke test.
 - [ ] Prototype virtual camera, audio and programmable control-surface adapters.
 - [ ] Define an open capability protocol and SDK after testing multiple adapters.
 
