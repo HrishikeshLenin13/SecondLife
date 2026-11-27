@@ -1,0 +1,73 @@
+// WebRTC is used only for the explicitly chosen display stream. No data
+// channels or remote input are enabled in this capability.
+export class DisplayPeer {
+  constructor({ role, send, onStream = () => {}, onConnection = () => {}, onError = () => {} }) {
+    this.role = role;
+    this.send = send;
+    this.onError = onError;
+    this.pendingIce = [];
+    this.outbound = Promise.resolve();
+    this.closed = false;
+    this.pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
+    this.pc.onicecandidate = ({ candidate }) => {
+      if (candidate && !this.closed) this.queue({ type: 'ice', candidate: candidate.toJSON() });
+    };
+    this.pc.ontrack = ({ track, streams }) => {
+      if (role === 'viewer') onStream(streams[0] || new MediaStream([track]));
+    };
+    this.pc.onconnectionstatechange = () => onConnection(this.pc.connectionState);
+  }
+
+  queue(message) {
+    this.outbound = this.outbound.then(() => {
+      if (!this.closed) return this.send(message);
+    }).catch((error) => { if (!this.closed) this.onError(error); });
+    return this.outbound;
+  }
+
+  async publish(stream) {
+    if (this.role !== 'host') throw new Error('Only the host can publish a display.');
+    for (const track of stream.getVideoTracks()) {
+      track.contentHint = 'detail';
+      this.pc.addTrack(track, stream);
+    }
+    const offer = await this.pc.createOffer();
+    await this.pc.setLocalDescription(offer);
+    await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
+  }
+
+  async receive(message) {
+    if (this.closed) return;
+    if (message.type === 'ice') {
+      if (!this.pc.remoteDescription) this.pendingIce.push(message.candidate);
+      else await this.pc.addIceCandidate(message.candidate);
+      return;
+    }
+    const expected = this.role === 'viewer' ? 'offer' : 'answer';
+    if (message.type !== expected) return;
+    await this.pc.setRemoteDescription({ type: message.type, sdp: message.sdp });
+    for (const candidate of this.pendingIce.splice(0)) await this.pc.addIceCandidate(candidate);
+    if (this.role === 'viewer') {
+      const answer = await this.pc.createAnswer();
+      await this.pc.setLocalDescription(answer);
+      await this.queue({ type: 'answer', sdp: this.pc.localDescription.sdp });
+    }
+  }
+
+  async stats() {
+    if (this.closed) return null;
+    const reports = await this.pc.getStats();
+    for (const r of reports.values()) {
+      if (r.type === (this.role === 'viewer' ? 'inbound-rtp' : 'outbound-rtp') && (r.kind === 'video' || r.mediaType === 'video')) {
+        return { width: r.frameWidth, height: r.frameHeight, fps: r.framesPerSecond, bytes: r.bytesReceived ?? r.bytesSent, timestamp: r.timestamp };
+      }
+    }
+    return null;
+  }
+
+  close() {
+    this.closed = true;
+    this.pc.close();
+    this.pendingIce.length = 0;
+  }
+}

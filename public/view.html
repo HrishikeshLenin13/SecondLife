@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SecondLife — Receiver</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head>
+<body data-role="viewer">
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div><div class="top-meta"><span class="pill"><span class="dot"></span> RECEIVER</span><span class="version">v0.1 preview</span></div></header>
+  <main class="receiver-shell">
+    <section id="join-card" class="card join-card">
+      <span class="section-label">DISPLAY RECEIVER</span>
+      <h1>Make this a screen<span class="accent">.</span></h1>
+      <p>Open the one-time invitation from your host computer. The host must approve this device before any video appears.</p>
+      <form id="join-form"><label for="invitation">Invitation link</label><input id="invitation" required type="url" autocomplete="off" placeholder="http://192.168…/view#…"><button class="button primary full" id="join">Request connection</button></form>
+      <div id="viewer-code-panel" class="approval" hidden><span class="section-label">PAIRING REQUEST</span><p>Verify that this code matches the host.</p><output id="viewer-code" class="pair-code"></output></div>
+      <p id="status" role="status" class="status">Waiting for invitation.</p>
+      <button id="leave" class="button ghost full" hidden>Cancel connection</button>
+      <p class="hint">Use only with devices and a network you trust.</p>
+    </section>
+    <section class="card receiver-card" id="receiver-card" hidden>
+      <div class="card-header"><div><span class="section-label">LIVE / DISPLAY</span><h2>SecondLife receiver</h2></div><div id="receiver-state" class="pill"><span class="dot"></span> CONNECTING</div></div>
+      <div class="preview receiver-preview"><div class="preview-empty" id="placeholder"><strong>Waiting for the host</strong><span>Choose a screen or window on your host computer.</span></div><video id="video" autoplay muted playsinline controls hidden></video></div>
+      <div class="preview-footer"><span id="quality">Waiting for video</span><button id="fullscreen" class="button secondary" disabled>Fullscreen</button><button id="disconnect" class="button danger">Disconnect</button></div>
+      <p class="status" id="receiver-status" role="status">Host approved your device.</p>
+    </section>
+  </main>
+  <script type="module" src="/app.mjs"></script>
+</body></html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Use the screens you already own. No cloud account required.">
+  <title>SecondLife — Host</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
+</head>
+<body data-role="host">
+  <header class="topbar">
+    <div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div>
+    <div class="top-meta"><span class="pill"><span class="dot"></span> LOCAL HOST</span><span class="version">v0.1 preview</span></div>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <span class="eyebrow">CAPABILITY 001 / DISPLAY</span>
+      <h1>Another screen.<br><span class="muted-heading">Already yours.</span></h1>
+      <p>Share a window or display with the phone, tablet or computer sitting right next to you.</p>
+    </section>
+    <div class="grid">
+      <section class="card preview-card">
+        <div class="card-header"><div><span class="section-label">01 / SOURCE</span><h2>Display stream</h2></div><span id="stream-badge" class="pill"><span class="dot dim"></span> STANDBY</span></div>
+        <div class="preview" id="preview">
+          <div class="preview-empty" id="placeholder">
+            <svg width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true"><rect x="2" y="2" width="43" height="32" rx="5" stroke="currentColor" stroke-width="2"/><path d="M14 42h19M23 34v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="42" y="20" width="20" height="30" rx="4" fill="#0c1115" stroke="currentColor" stroke-width="2"/><path d="M49 45h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <strong>Ready when you are</strong><span>Your selected window stays private until you approve a receiver and start sharing.</span>
+          </div>
+          <video id="video" autoplay playsinline muted hidden></video>
+        </div>
+        <div class="preview-footer"><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Choose screen <span aria-hidden="true">↗</span></button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
+      </section>
+      <section class="card pair-card">
+        <div class="card-header"><div><span class="section-label">02 / CONNECTION</span><h2>Pair a device</h2></div><span class="tiny">One receiver</span></div>
+        <div class="steps">
+          <div><span class="step-index">1</span><div><strong>Same Wi-Fi</strong><p>Connect your spare device to your host's trusted local network.</p></div></div>
+          <div><span class="step-index">2</span><div><strong>Open your invitation</strong><p>Create a one-time link and open it in the spare device's browser.</p></div></div>
+          <div><span class="step-index">3</span><div><strong>Approve and share</strong><p>Verify the displayed code, then choose a screen or window to stream.</p></div></div>
+        </div>
+        <div class="pair-actions">
+          <label for="address">Receiver address</label><select id="address" disabled><option>Loading host…</option></select>
+          <button id="create" class="button primary full" disabled>Create one-time invitation</button>
+          <div id="invite-panel" hidden>
+            <label for="invite">Open on your spare device</label>
+            <div class="copy-row"><input id="invite" type="text" readonly aria-label="Invitation link"><button id="copy" class="button secondary">Copy</button></div>
+            <p class="hint" id="expiry"></p>
+          </div>
+          <div id="approval" class="approval" hidden>
+            <span class="section-label">RECEIVER REQUESTED</span><p>Confirm that both devices show this code.</p>
+            <output id="code" class="pair-code"></output>
+            <div class="action-row"><button id="approve" class="button primary">Approve</button><button id="decline" class="button secondary">Decline</button></div>
+          </div>
+          <p id="status" role="status" class="status">Checking local host…</p>
+          <button id="end" class="button ghost full" hidden>End session</button>
+        </div>
+      </section>
+    </div>
+    <section class="note-strip"><div><span class="small-icon">◉</span><div><strong>Local by design</strong><p>Direct WebRTC video; no account or external relay.</p></div></div><div><span class="small-icon">◇</span><div><strong>Choose what you share</strong><p>Video only. No remote controls, audio, or file access.</p></div></div><div><span class="small-icon">↔</span><div><strong>Screen viewing preview</strong><p>Mirroring, not a native extended desktop yet.</p></div></div></section>
+    <p class="footnote" id="network-notice"></p>
+  </main>
+  <footer><span>SecondLife · An open-source hardware-sharing experiment</span><span>Built for devices you already own.</span></footer>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>
