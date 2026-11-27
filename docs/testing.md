@@ -1,28 +1,22 @@
-# Testing the display prototype
+# Compatibility testing
 
-## Automated checks
+The Node suite checks pairing, expiry, role permissions, queue limits, HTTP handling and WebRTC signaling. CI runs it on Windows, macOS and Ubuntu with Node 20, 22 and 24. The macOS job creates and removes a virtual monitor and checks its active display ID. Packaged builds start from their extracted archives on each release runner.
 
-Run `npm run check` for syntax, pairing/state-machine, HTTP, and mocked peer signaling tests. The optional `npm run test:browser` test uses two real Chromium browser sessions and a synthetic canvas stream. A passing browser test confirms media delivery in that one environment, not compatibility with external physical devices.
+The Chromium job opens isolated host and device browser sessions. It exercises video playback, stopping, repeat pairing, rejection, camera and microphone media with emulated capture devices, MIDI messages, file acceptance and byte comparison, and tab-audio track selection. Use `npm run test:browser` with the documented Playwright version.
 
-## Manual compatibility kit
+## Physical-device acceptance
 
-Perform these checks on devices you own, on a trusted private network:
+Use the exact beta ZIP for your host architecture. Note the host and spare device models, OS and browser versions, build version and connection method. For a Mac extended display, move an application window to the new monitor, share it, and verify the original desktop remains usable. Stop sharing and close the helper. Confirm the monitor disappears.
 
-| Case | Expected result |
+| Function | Observation to record |
 | --- | --- |
-| Host and receiver on loopback | Invitation requests approval; stream begins only after approving and selecting a screen. |
-| Receiver on a second device | Pair locally, approve matching code, display selected screen in fullscreen. |
-| Reject a pairing | No video appears. A fresh invitation is needed. |
-| Stop screen capture from browser UI | Both devices end the session. |
-| End session from receiver | Host stops all captured tracks and returns to standby. |
-| Refresh the host | Capture ends; the previous invitation/session is not resumed. |
-| Wi-Fi isolation / network interruption | Clear connection error, no external relay. |
-| Rotate phone or tablet | Receiver remains usable; video retains its aspect ratio. |
+| Wi-Fi pairing | QR scan, matching code, successful approval, rejected invitation and fresh pairing |
+| Display | Source picker, orientation changes, resolution and frame rate during motion |
+| Camera and microphone | Permission approval and denial, observed playback, capture indicators disappearing after stop |
+| Speakers | Tab audio audible on device and silent after disconnection |
+| MIDI and tilt | Selected physical or virtual output receives pad notes and CC values, including note release |
+| Files | Matching source and destination bytes, declined offer and interrupted transfer |
+| Network recovery | Interrupt Wi-Fi, confirm capture stops, reconnect with a fresh invitation |
+| Long session | Record duration, battery use, reconnect behavior and observed heat or latency |
 
-Record the exact devices, browser versions, and pass/fail results. Do not infer support from an untested device.
-
-## First-release validation
-
-- Automated Node checks: run in CI and locally.
-- Browser integration: provided, must run on a host with Playwright Chromium installed.
-- Real-device screen selection, playback and measured performance: pending.
+Report results with `pass`, `fail` or `unavailable` for each tested combination. Omit invitation links and private content.

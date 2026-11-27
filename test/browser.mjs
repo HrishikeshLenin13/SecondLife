@@ -23,7 +23,7 @@ try {
   for (const page of [host, viewer]) page.on('pageerror', (error) => pageErrors.push(error.message));
   await host.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
-      value: async () => {
+      value: async options => {
         const canvas = document.createElement('canvas');
         canvas.width = 640;
         canvas.height = 360;
@@ -35,7 +35,17 @@ try {
           ctx.fillStyle = '#ffffff'; ctx.font = '32px sans-serif';
           ctx.fillText('SecondLife synthetic test stream', 35, 180);
         }, 100);
-        return canvas.captureStream(10);
+        const result = canvas.captureStream(10);
+        if (options.audio) {
+          const audio = new AudioContext();
+          const oscillator = audio.createOscillator();
+          const target = audio.createMediaStreamDestination();
+          oscillator.connect(target);
+          oscillator.start();
+          await audio.resume();
+          result.addTrack(target.stream.getAudioTracks()[0]);
+        }
+        return result;
       },
     });
   });
@@ -122,8 +132,24 @@ try {
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   assert.deepEqual(Buffer.concat(chunks), payload);
   assert.equal(download.suggestedFilename(), 'sample.bin');
+  await viewer.locator('#disconnect').click();
+  await host.locator('#create:enabled').waitFor();
+  await host.locator('#capability').selectOption('speakers');
+  await host.locator('#create').click();
+  await invitation.waitFor({ state: 'visible' });
+  await viewer.goto(await invitation.inputValue());
+  await viewer.locator('#join').click();
+  await host.locator('#approve').click();
+  await host.locator('#share').click();
+  await viewer.waitForFunction(() => {
+    const player = document.querySelector('video');
+    const tracks = player.srcObject?.getTracks();
+    return player.currentTime > 0 && tracks?.length === 1 && tracks[0].kind === 'audio';
+  });
+  await host.locator('#stop').click();
+  await viewer.locator('#join-card').waitFor();
   assert.deepEqual(pageErrors, []);
-  console.log('Browser integration passed: pairing, approval, real WebRTC synthetic video, stop, re-pair, decline.');
+  console.log('Browser integration passed for display, camera, microphone, speakers, MIDI and files.');
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
