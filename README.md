@@ -105,4 +105,4 @@ We welcome reproducible compatibility reports, fixes, documentation and tested p
 
 MIT licensed.
 
-Local QR encoding uses the MIT-licensed [Project Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator). Its license is included in the bundled module.
+Local QR encoding uses the MIT-licensed [Project Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator). Its license is included alongside the bundled module.
