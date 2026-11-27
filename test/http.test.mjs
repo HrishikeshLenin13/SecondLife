@@ -31,3 +31,20 @@ test('end-to-end HTTP pairing, signaling, isolation and close', async (t) => {
   assert.equal((await request(prefix + '/close', {}, v.viewerToken)).status, 200);
   assert.equal((await (await request(prefix + '/status', undefined, a.hostToken)).json()).state, 'closed');
 });
+
+test('host pages and static assets are served with restrictive response headers', async (t) => {
+  const server = createApp({ addresses: [] });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  for (const path of ['/host', '/view', '/app.mjs', '/peer.mjs', '/icon.svg', '/style.css']) {
+    const res = await fetch(base + path);
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    assert.match(res.headers.get('permissions-policy'), /camera=\(\)/);
+  }
+  const info = await (await fetch(base + '/api/host/info')).json();
+  assert.deepEqual(info, { addresses: [], lan: false, secure: false });
+  assert.equal((await fetch(base + '/unrecognized')).status, 404);
+});

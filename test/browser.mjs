@@ -1,0 +1,73 @@
+// Optional browser integration test. The source is a synthetic animated canvas,
+// not a real screen or private content. This exercises an actual WebRTC stream.
+import { createRequire } from 'node:module';
+import { strict as assert } from 'node:assert';
+import { createApp } from '../src/index.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const server = createApp({ addresses: [] });
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port;
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
+
+try {
+  const host = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const viewer = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const pageErrors = [];
+  for (const page of [host, viewer]) page.on('pageerror', (error) => pageErrors.push(error.message));
+  await host.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+      value: async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext('2d');
+        let frame = 0;
+        setInterval(() => {
+          ctx.fillStyle = frame++ % 2 ? '#9452dd' : '#18a472';
+          ctx.fillRect(0, 0, 640, 360);
+          ctx.fillStyle = '#ffffff'; ctx.font = '32px sans-serif';
+          ctx.fillText('SecondLife synthetic test stream', 35, 180);
+        }, 100);
+        return canvas.captureStream(10);
+      },
+    });
+  });
+  await host.goto(base + '/host');
+  await host.getByRole('button', { name: 'Create one-time invitation' }).click();
+  const invitation = host.locator('#invite');
+  await invitation.waitFor({ state: 'visible' });
+  await viewer.goto(await invitation.inputValue());
+  await viewer.getByRole('button', { name: 'Request connection' }).click();
+  await viewer.locator('#viewer-code').waitFor({ state: 'visible' });
+  await host.locator('#approval').waitFor({ state: 'visible' });
+  assert.equal(await viewer.locator('#viewer-code').textContent(), await host.locator('#code').textContent());
+  await host.getByRole('button', { name: 'Approve', exact: true }).click();
+  await host.getByRole('button', { name: 'Choose screen' }).click();
+  await viewer.waitForFunction(() => {
+    const v = document.querySelector('video');
+    return v.videoWidth === 640 && v.videoHeight === 360 && v.currentTime > 0;
+  }, undefined, { timeout: 20_000 });
+  assert.equal(await viewer.locator('#video').isVisible(), true);
+  await host.getByRole('button', { name: 'Stop sharing' }).click();
+  await viewer.locator('#join-card').waitFor({ state: 'visible' });
+  assert.equal(await host.locator('#video').isVisible(), false);
+
+  // A second pairing exercises decline and re-pairing.
+  await host.getByRole('button', { name: 'Create one-time invitation' }).click();
+  await invitation.waitFor({ state: 'visible' });
+  await viewer.goto(await invitation.inputValue());
+  await viewer.getByRole('button', { name: 'Request connection' }).click();
+  await host.locator('#approval').waitFor({ state: 'visible' });
+  await host.getByRole('button', { name: 'Decline' }).click();
+  await viewer.getByText('The host declined this connection.').waitFor({ state: 'visible' });
+  assert.deepEqual(pageErrors, []);
+  console.log('Browser integration passed: pairing, approval, real WebRTC synthetic video, stop, re-pair, decline.');
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}

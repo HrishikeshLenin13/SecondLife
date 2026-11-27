@@ -1,11 +1,94 @@
+<div align="center">
+
+<img src="public/icon.svg" width="76" height="76" alt="SecondLife icon">
+
 # SecondLife
 
-Give the devices you already own a second life.
+**Another screen. Already yours.**
 
-SecondLife aims to make hardware capabilities portable between devices, without requiring a cloud account. The initial milestone is local screen viewing: share a selected screen or window with a spare phone, tablet or laptop.
+Turn a spare phone, tablet, or laptop into a viewer for a screen or window on your computer. No required cloud account, subscription, or server-side video relay.
 
-**Status:** Early prototype. Native virtual displays, cameras, audio devices, and input peripherals are roadmap items, not implemented features.
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
-See [architecture and scope](docs/architecture.md).
+</div>
+
+## Quick start
+
+**Requirements:** Node.js 20+ and a desktop browser that supports screen capture and WebRTC. The receiving browser needs WebRTC. No application dependencies or build step.
+
+```bash
+# After downloading or cloning this repository:
+cd secondlife
+npm start
+```
+
+Open the host URL printed in your terminal. To try a spare device on the same trusted Wi-Fi, stop the server and run:
+
+```bash
+npm start -- --lan
+```
+
+1. Open the host page on your computer, using the localhost URL printed in the terminal.
+2. Choose the LAN address reachable by the spare device and create a one-time invitation. Send or copy the link to your own device through a channel you trust.
+3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
+4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen.
+5. Click **Stop sharing** whenever you want to end the stream.
+
+For a same-computer test, use the default loopback-only mode and open the invitation in a second browser tab.
+
+## How it works
+
+- A small Node server handles local device pairing and exchanges signaling messages.
+- Invitations are single-use, random, and expire after ten minutes. Host approval is mandatory.
+- WebRTC transports video directly between paired browsers; no external STUN/TURN or relay is configured.
+- The host picks exactly what to share. Audio, files, remote input and arbitrary command execution are not part of this prototype.
+- No production runtime dependencies.
+
+## Status and limitations
+
+**v0.1 is a screen-viewing prototype, not a native extended display.** It can mirror a screen or selected window, including an existing additional display if your system already has one. It does not create a new virtual desktop, webcam, microphone, game controller or other native device yet.
+
+- The host must be on localhost (or configured with valid HTTPS). Modern Chromium-based desktop browsers are the initial target.
+- Different browsers and local-network configurations may behave differently. Wi-Fi client isolation can prevent direct connections. The UI does not claim measured latency before real-device tests.
+- A LAN HTTP session uses encrypted WebRTC media, but HTTP signaling and software delivery are not protected from network interception. Only use HTTP on a trusted private network for development. Never expose the prototype to the public internet. For HTTPS, supply a certificate and key that are already trusted by both devices:
+
+```bash
+npm start -- --lan --tls-cert /path/to/certificate.pem --tls-key /path/to/private-key.pem
+```
+
+Do not share the private key or bypass browser certificate warnings.
+
+See [architecture](docs/architecture.md) and [compatibility testing](docs/testing.md).
+
+## Development
+
+```bash
+npm run check
+```
+
+Optional, actual WebRTC browser integration test (with a generated, non-sensitive test display):
+
+```bash
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+npm run test:browser
+```
+
+On Linux, use `npx playwright install chromium --with-deps` if additional system libraries are needed. The synthetic source verifies the streaming path, not the OS permission picker or physical-device performance.
+
+## Roadmap
+
+- [x] Dependency-free HTTP signaling and pairing broker.
+- [x] Host/receiver interface and WebRTC display implementation.
+- [x] Host-controlled session approval and termination.
+- [ ] Confirm playback and pairing across real phones, tablets and desktop operating systems.
+- [ ] Add local QR-code invitations and a native host application.
+- [ ] Implement genuine extended desktop integration for one host operating system.
+- [ ] Prototype virtual camera, audio and programmable control-surface adapters.
+- [ ] Define an open capability protocol and SDK after testing multiple adapters.
+
+## Contributing
+
+We welcome reproducible compatibility reports, fixes, documentation and tested platform adapters. Read [CONTRIBUTING.md](CONTRIBUTING.md). Please don't claim unsupported devices or performance figures.
 
 MIT licensed.

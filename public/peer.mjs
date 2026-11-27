@@ -39,7 +39,10 @@ export class DisplayPeer {
   async receive(message) {
     if (this.closed) return;
     if (message.type === 'ice') {
-      if (!this.pc.remoteDescription) this.pendingIce.push(message.candidate);
+      if (!this.pc.remoteDescription) {
+        if (this.pendingIce.length >= 128) throw new Error('Too many pending ICE candidates.');
+        this.pendingIce.push(message.candidate);
+      }
       else await this.pc.addIceCandidate(message.candidate);
       return;
     }
