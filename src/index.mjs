@@ -11,6 +11,7 @@ const assets = new Map([
   ['/host', ['host.html', 'text/html; charset=utf-8']],
   ['/view', ['view.html', 'text/html; charset=utf-8']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/controls.mjs', ['controls.mjs', 'text/javascript; charset=utf-8']],
   ['/peer.mjs', ['peer.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/vendor/qrcode.mjs', ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8']],

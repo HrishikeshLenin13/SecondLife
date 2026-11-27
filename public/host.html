@@ -26,6 +26,7 @@
           </div>
           <video id="video" autoplay playsinline muted controls hidden></video>
         </div>
+        <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
         <div class="preview-footer"><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Choose screen <span aria-hidden="true">↗</span></button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
       </section>
       <section class="card pair-card">
@@ -37,7 +38,7 @@
         </div>
         <div class="pair-actions">
           <label for="capability">Device function</label>
-          <select id="capability"><option value="display">View a computer display</option><option value="camera">Send device camera to computer</option><option value="microphone">Send device microphone to computer</option></select>
+          <select id="capability"><option value="display">View a computer display</option><option value="camera">Send device camera to computer</option><option value="microphone">Send device microphone to computer</option><option value="controls">Use device as MIDI control surface</option></select>
           <label for="address">Receiver address</label><select id="address" disabled><option>Loading host…</option></select>
           <button id="create" class="button primary full" disabled>Create one-time invitation</button>
           <div id="invite-panel" hidden>

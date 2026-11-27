@@ -54,6 +54,10 @@ Choose **Send device camera to computer** or **Send device microphone to compute
 
 These modes deliver media to the browser host. Applications that require a system camera need a virtual-camera bridge.
 
+## Use a phone as a control surface
+
+Choose **Use device as MIDI control surface**. After pairing, the device has eight pads and two continuous sliders. The host displays incoming messages immediately. Click **Connect MIDI output** and select an existing port to route the messages to a DAW or editing application. On macOS you can enable an IAC bus in Audio MIDI Setup. Pads send notes 36–43 on channel 1. Sliders send CC 16 and CC 17. On compatible phones, **Use tilt** maps orientation to CC 16 after permission. Sensor support can require trusted HTTPS.
+
 ## How it works
 
 - A small Node server handles local device pairing and exchanges signaling messages.

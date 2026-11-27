@@ -10,3 +10,6 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #invite-qr { display: block; width: min(100%, 230px); height: auto; image-rendering: pixelated; margin: 0 auto 16px; }
+
+#pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#midi-device label, #midi-host label { display: block; margin: 12px 0; }

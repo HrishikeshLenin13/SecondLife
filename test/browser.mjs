@@ -82,6 +82,17 @@ try {
     await viewer.locator('#disconnect').click();
     await host.locator('#create:enabled').waitFor();
   }
+  await host.locator('#capability').selectOption('controls');
+  await host.locator('#create').click();
+  await invitation.waitFor({ state: 'visible' });
+  await viewer.goto(await invitation.inputValue());
+  await viewer.locator('#join').click();
+  await host.locator('#approve').click();
+  await host.locator('#midi-host').waitFor({ state: 'visible' });
+  await viewer.getByRole('button', { name: 'Pad 1', exact: true }).click();
+  await host.getByText('128 · 36 · 0').waitFor();
+  await viewer.locator('#disconnect').click();
+  await host.locator('#create:enabled').waitFor();
   assert.deepEqual(pageErrors, []);
   console.log('Browser integration passed: pairing, approval, real WebRTC synthetic video, stop, re-pair, decline.');
 } finally {

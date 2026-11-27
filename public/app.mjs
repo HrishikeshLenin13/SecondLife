@@ -1,10 +1,12 @@
 import { QrCode } from './vendor/qrcode.mjs';
+import { ControlSurface } from './controls.mjs';
 import { DisplayPeer } from './peer.mjs';
 
 const $ = (id) => document.getElementById(id);
 const role = document.body.dataset.role;
 const video = $('video');
 let session = null, peer = null, stream = null, previousStats = null;
+let controls = null;
 let generation = 0, pollTimer = null, lastState = null, statsTimer = null;
 
 function status(text, error = false) {
@@ -64,10 +66,17 @@ function setupPeer() {
     },
     onError: (error) => { if (session === current) void finish('Signaling failed: ' + error.message, true); },
   });
+  if (current.capability === 'controls' && role === 'host') {
+    peer.pc.ondatachannel = ({ channel }) => {
+      if (channel.label !== 'secondlife-midi-v1' || controls || session !== current) { channel.close(); return; }
+      controls = new ControlSurface(role, channel, status);
+    };
+  }
   return peer;
 }
 
 function clearMedia() {
+  controls?.close(); controls = null;
   peer?.close(); peer = null;
   if (stream) {
     for (const track of stream.getTracks()) track.stop();
@@ -161,10 +170,17 @@ function startPolling() {
             if (current.capability === 'display') {
               status('Host approved your device. Waiting for the display.');
             } else {
+              if (current.capability === 'controls') {
+                const channel = await setupPeer().startControls();
+                if (session !== current) return;
+                controls = new ControlSurface(role, channel, status);
+                status('Use the pads or sliders to send MIDI controls.');
+              } else {
               $('capture').textContent = 'Start ' + current.capability;
               $('capture').disabled = false;
               show('capture');
               status('Host approved. Start your ' + current.capability + ' when ready.');
+              }
             }
             setupPeer(); startStats();
           }
@@ -196,7 +212,7 @@ async function hostInit() {
     $('capability').disabled = true;
     try {
       const address = new URL($('address').value);
-      if (capability !== 'display' && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
+      if (['camera', 'microphone'].includes(capability) && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
         throw new Error('Start the host with a trusted HTTPS certificate for camera or microphone pairing over Wi-Fi.');
       }
       const data = await api('/api/host/session', { body: { capability } });

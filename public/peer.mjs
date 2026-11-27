@@ -25,6 +25,14 @@ export class DisplayPeer {
     return this.outbound;
   }
 
+  async startControls() {
+    const channel = this.pc.createDataChannel('secondlife-midi-v1', { ordered: true });
+    const offer = await this.pc.createOffer();
+    await this.pc.setLocalDescription(offer);
+    await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
+    return channel;
+  }
+
   async publish(stream, capability = 'display') {
     if (this.role !== 'host') throw new Error('Only the host can publish a display.');
     const tracks = capability === 'microphone' ? stream.getAudioTracks() : stream.getVideoTracks();
