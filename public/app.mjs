@@ -1,3 +1,4 @@
+import { QrCode } from './vendor/qrcode.mjs';
 import { DisplayPeer } from './peer.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -180,6 +181,19 @@ async function hostInit() {
       session = { id: data.id, secret: data.hostToken };
       const url = new URL('/view', $('address').value);
       url.hash = data.id + '.' + data.invite;
+      const qr = QrCode.encodeText(url.href, QrCode.Ecc.MEDIUM);
+      const canvas = $('invite-qr');
+      const scale = 5;
+      canvas.width = canvas.height = (qr.size + 8) * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#101010';
+      for (let y = 0; y < qr.size; y++) {
+        for (let x = 0; x < qr.size; x++) {
+          if (qr.getModule(x, y)) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+        }
+      }
       $('invite').value = url.href;
       $('expiry').textContent = 'Single-use invitation · expires in 10 minutes';
       show('invite-panel'); show('end');

@@ -13,6 +13,7 @@ const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/peer.mjs', ['peer.mjs', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/vendor/qrcode.mjs', ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
 ]);
 const loopback = (address) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);

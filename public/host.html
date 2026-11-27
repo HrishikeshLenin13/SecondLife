@@ -39,6 +39,7 @@
           <label for="address">Receiver address</label><select id="address" disabled><option>Loading host…</option></select>
           <button id="create" class="button primary full" disabled>Create one-time invitation</button>
           <div id="invite-panel" hidden>
+            <canvas id="invite-qr" aria-label="Scan this one-time invitation on your spare device"></canvas>
             <label for="invite">Open on your spare device</label>
             <div class="copy-row"><input id="invite" type="text" readonly aria-label="Invitation link"><button id="copy" class="button secondary">Copy</button></div>
             <p class="hint" id="expiry"></p>

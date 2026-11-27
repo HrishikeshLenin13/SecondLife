@@ -29,7 +29,7 @@ npm start -- --lan
 ```
 
 1. Open the host page on your computer, using the localhost URL printed in the terminal.
-2. Choose the LAN address reachable by the spare device and create a one-time invitation. Send or copy the link to your own device through a channel you trust.
+2. Choose the LAN address reachable by the spare device and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
 3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
 4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen.
 5. Click **Stop sharing** whenever you want to end the stream.
@@ -94,7 +94,7 @@ On Linux, use `npx playwright install chromium --with-deps` if additional system
 - [x] Host/receiver interface and WebRTC display implementation.
 - [x] Host-controlled session approval and termination.
 - [ ] Confirm playback and pairing across real phones, tablets and desktop operating systems.
-- [ ] Add local QR-code invitations and a native host application.
+- [ ] Package the host application for desktop distribution.
 - [x] Add an experimental macOS virtual display helper with a lifecycle smoke test.
 - [ ] Prototype virtual camera, audio and programmable control-surface adapters.
 - [ ] Define an open capability protocol and SDK after testing multiple adapters.
@@ -104,3 +104,5 @@ On Linux, use `npx playwright install chromium --with-deps` if additional system
 We welcome reproducible compatibility reports, fixes, documentation and tested platform adapters. Read [CONTRIBUTING.md](CONTRIBUTING.md). Please don't claim unsupported devices or performance figures.
 
 MIT licensed.
+
+Local QR encoding uses the MIT-licensed [Project Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator). Its license is included in the bundled module.
