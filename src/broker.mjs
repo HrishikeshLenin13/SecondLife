@@ -1,0 +1,120 @@
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+
+const token = () => randomBytes(24).toString('base64url');
+const id = () => randomBytes(12).toString('hex');
+const equal = (a, b) => typeof a === 'string' && typeof b === 'string' &&
+  Buffer.byteLength(a) === Buffer.byteLength(b) &&
+  timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export class BrokerError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+export class Broker {
+  constructor({ clock = Date.now, pairingMs = 600_000, activeMs = 7_200_000 } = {}) {
+    this.clock = clock;
+    this.pairingMs = pairingMs;
+    this.activeMs = activeMs;
+    this.sessions = new Map();
+  }
+
+  sweep() {
+    for (const [key, s] of this.sessions) if (s.expiresAt <= this.clock()) this.sessions.delete(key);
+  }
+
+  create() {
+    this.sweep();
+    if (this.sessions.size >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
+    const s = {
+      id: id(), invite: token(), host: token(), viewer: null, code: null,
+      state: 'waiting', expiresAt: this.clock() + this.pairingMs,
+      messages: { host: [], viewer: [] },
+    };
+    this.sessions.set(s.id, s);
+    return { id: s.id, invite: s.invite, hostToken: s.host, expiresAt: s.expiresAt };
+  }
+
+  get(key) {
+    this.sweep();
+    const s = this.sessions.get(key);
+    if (!s) throw new BrokerError(404, 'Session expired or does not exist.');
+    return s;
+  }
+
+  join(key, invite) {
+    const s = this.get(key);
+    if (s.state !== 'waiting' || !equal(invite, s.invite)) {
+      throw new BrokerError(403, 'Invitation is invalid or already used.');
+    }
+    s.viewer = token();
+    s.invite = null;
+    s.code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    s.state = 'pending';
+    return { viewerToken: s.viewer, code: s.code };
+  }
+
+  role(s, secret) {
+    if (equal(s.host, secret)) return 'host';
+    if (s.viewer && equal(s.viewer, secret)) return 'viewer';
+    throw new BrokerError(403, 'Invalid session credential.');
+  }
+
+  status(key, secret) {
+    const s = this.get(key);
+    const role = this.role(s, secret);
+    return {
+      state: s.state, role, code: s.state === 'pending' ? s.code : null,
+      expiresAt: s.expiresAt, messages: s.messages[role].splice(0),
+    };
+  }
+
+  resolve(key, secret, approved) {
+    const s = this.get(key);
+    if (this.role(s, secret) !== 'host') throw new BrokerError(403, 'Host approval required.');
+    if (s.state !== 'pending') throw new BrokerError(409, 'No pending receiver.');
+    if (typeof approved !== 'boolean') throw new BrokerError(400, 'Boolean decision required.');
+    s.state = approved ? 'approved' : 'declined';
+    s.code = null;
+    s.expiresAt = this.clock() + (approved ? this.activeMs : 30_000);
+    return { state: s.state };
+  }
+
+  signal(key, secret, message) {
+    const s = this.get(key);
+    const role = this.role(s, secret);
+    if (s.state !== 'approved') throw new BrokerError(409, 'Pairing has not been approved.');
+    if (!validSignal(message, role)) throw new BrokerError(400, 'Invalid signaling message.');
+    const target = role === 'host' ? 'viewer' : 'host';
+    if (s.messages[target].length >= 128) throw new BrokerError(429, 'Receiver is not keeping up.');
+    s.messages[target].push(message);
+    return { ok: true };
+  }
+
+  close(key, secret) {
+    const s = this.get(key);
+    this.role(s, secret);
+    s.state = 'closed';
+    s.code = null;
+    s.messages = { host: [], viewer: [] };
+    s.expiresAt = this.clock() + 30_000;
+    return { ok: true };
+  }
+}
+
+function validSignal(message, role) {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) return false;
+  if (message.type === 'offer' || message.type === 'answer') {
+    const expected = role === 'host' ? 'offer' : 'answer';
+    return message.type === expected && typeof message.sdp === 'string' &&
+      message.sdp.length > 0 && message.sdp.length <= 64_000;
+  }
+  if (message.type === 'ice') {
+    const c = message.candidate;
+    return c && typeof c === 'object' && typeof c.candidate === 'string' &&
+      c.candidate.length <= 2048 &&
+      (typeof c.sdpMid === 'string' || c.sdpMid === null) &&
+      (Number.isInteger(c.sdpMLineIndex) || c.sdpMLineIndex === null);
+  }
+  if (message.type === 'stopped' && role === 'host') return true;
+  return false;
+}

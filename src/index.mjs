@@ -1,0 +1,164 @@
+import { createServer as httpServer } from 'node:http';
+import { createServer as httpsServer } from 'node:https';
+import { readFile } from 'node:fs/promises';
+import { networkInterfaces } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { Broker, BrokerError } from './broker.mjs';
+
+const publicDir = new URL('../public/', import.meta.url);
+const assets = new Map([
+  ['/host', ['host.html', 'text/html; charset=utf-8']],
+  ['/view', ['view.html', 'text/html; charset=utf-8']],
+  ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/peer.mjs', ['peer.mjs', 'text/javascript; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/icon.svg', ['icon.svg', 'image/svg+xml']],
+]);
+const loopback = (address) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);
+
+export function localAddresses() {
+  return [...new Set(Object.values(networkInterfaces()).flat()
+    .filter((item) => item?.family === 'IPv4' && !item.internal)
+    .map((item) => item.address))];
+}
+
+const json = (res, status, data) => {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+};
+
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new BrokerError(415, 'JSON body required.');
+  }
+  let length = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 80_000) throw new BrokerError(413, 'Request too large.');
+    chunks.push(chunk);
+  }
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    return parsed;
+  } catch { throw new BrokerError(400, 'Invalid JSON.'); }
+}
+
+function hostAllowed(value, port, addresses, secure) {
+  if (typeof value !== 'string') return false;
+  return ['localhost', '127.0.0.1', ...addresses].some((name) =>
+    value === name + ':' + port || ((secure ? port === 443 : port === 80) && value === name));
+}
+
+export function createApp({ broker = new Broker(), addresses = localAddresses(), tls = null } = {}) {
+  const secure = Boolean(tls);
+  const protocol = secure ? 'https' : 'http';
+  const handler = async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    try {
+      const port = req.socket.localPort;
+      const host = req.headers.host;
+      if (!hostAllowed(host, port, addresses, secure)) throw new BrokerError(400, 'Unrecognized local host.');
+      const pathname = new URL(req.url, protocol + '://' + host).pathname;
+      const onHost = loopback(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+      if (pathname === '/') {
+        res.writeHead(302, { Location: onHost ? '/host' : '/view' });
+        res.end();
+        return;
+      }
+      if (assets.has(pathname) && req.method === 'GET') {
+        if (pathname === '/host' && !onHost) throw new BrokerError(403, 'Open the host page on the host computer.');
+        const [file, contentType] = assets.get(pathname);
+        const data = await readFile(new URL(file, publicDir));
+        res.writeHead(200, { 'Content-Type': contentType });
+        res.end(data);
+        return;
+      }
+      if (!pathname.startsWith('/api/')) throw new BrokerError(404, 'Not found.');
+      if (req.method !== 'GET' && req.method !== 'POST') throw new BrokerError(405, 'Method not allowed.');
+      if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== protocol + '://' + host)) {
+        throw new BrokerError(403, 'Cross-origin requests are not allowed.');
+      }
+      if (req.method === 'POST' && req.headers.origin !== protocol + '://' + host) {
+        throw new BrokerError(403, 'Same-origin request required.');
+      }
+      if (pathname === '/api/host/info' && req.method === 'GET' && onHost) {
+        return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure });
+      }
+      if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
+        await body(req);
+        return json(res, 201, broker.create());
+      }
+      const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close)$/);
+      if (!match) throw new BrokerError(404, 'Endpoint not found.');
+      const [, key, action] = match;
+      if (action === 'join' && req.method === 'POST') {
+        const data = await body(req);
+        return json(res, 200, broker.join(key, data.invite));
+      }
+      const secret = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
+      if (action === 'status' && req.method === 'GET') return json(res, 200, broker.status(key, secret));
+      if (req.method !== 'POST') throw new BrokerError(405, 'Method not allowed.');
+      const data = await body(req);
+      if (action === 'resolve') {
+        if (!onHost) throw new BrokerError(403, 'Approve locally on the host.');
+        return json(res, 200, broker.resolve(key, secret, data.approved));
+      }
+      if (action === 'signal') return json(res, 200, broker.signal(key, secret, data));
+      if (action === 'close') return json(res, 200, broker.close(key, secret));
+      throw new BrokerError(405, 'Method not allowed.');
+    } catch (err) {
+      const known = err instanceof BrokerError;
+      if (!known) console.error('Request failed:', err.message);
+      if (!res.headersSent && !res.destroyed) json(res, known ? err.status : 500, { error: known ? err.message : 'Something went wrong.' });
+      else if (!res.destroyed) res.end();
+    }
+  };
+  const server = tls ? httpsServer(tls, handler) : httpServer(handler);
+  server.requestTimeout = 15_000;
+  server.headersTimeout = 10_000;
+  server.maxHeadersCount = 60;
+  return server;
+}
+
+async function main() {
+  const { values } = parseArgs({ options: {
+    lan: { type: 'boolean', default: false },
+    port: { type: 'string', default: '4821' },
+    'tls-cert': { type: 'string' },
+    'tls-key': { type: 'string' },
+    help: { type: 'boolean', short: 'h' },
+  }});
+  if (values.help) {
+    console.log('Usage: npm start -- [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE]');
+    return;
+  }
+  const port = Number(values.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be between 1 and 65535.');
+  if (Boolean(values['tls-cert']) !== Boolean(values['tls-key'])) throw new Error('Use both --tls-cert and --tls-key.');
+  const tls = values['tls-cert'] ? {
+    cert: await readFile(values['tls-cert']), key: await readFile(values['tls-key']),
+  } : null;
+  const addresses = values.lan ? localAddresses() : [];
+  const server = createApp({ addresses, tls });
+  server.listen(port, values.lan ? '0.0.0.0' : '127.0.0.1', () => {
+    const protocol = tls ? 'https' : 'http';
+    console.log('\n  SecondLife  •  Screen viewing preview');
+    console.log('  Host: ' + protocol + '://localhost:' + port + '/host');
+    if (values.lan) {
+      console.log('  Receivers: ' + (addresses.map((a) => protocol + '://' + a + ':' + port + '/view').join(', ') || 'No LAN IPv4 address found'));
+      if (!tls) console.log('  Use only on a trusted private network; HTTP signaling is not authenticated against network interception.');
+    } else console.log('  Loopback only. Restart with --lan to pair another device.');
+    console.log('\n  Press Ctrl+C to stop.\n');
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((err) => { console.error(err.message); process.exitCode = 1; });
+}
