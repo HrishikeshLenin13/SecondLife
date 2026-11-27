@@ -277,11 +277,14 @@ function viewerInit() {
       else status('Fullscreen is not available in this browser.');
     } catch { status('Fullscreen is not available in this browser.'); }
   });
-  if (location.hash) {
+  function openInvitation() {
+    if (!location.hash || session) return;
     $('invitation').value = location.href;
     history.replaceState(null, '', '/view');
     status('Invitation ready. Tap Request connection.');
   }
+  addEventListener('hashchange', openInvitation);
+  openInvitation();
 }
 
 addEventListener('pagehide', () => {
