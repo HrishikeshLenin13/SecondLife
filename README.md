@@ -14,7 +14,13 @@ Turn a spare phone, tablet, or laptop into a viewer for a screen or window on yo
 
 ## Quick start
 
-**Requirements:** Node.js 20+ and a desktop browser that supports screen capture and WebRTC. The receiving browser needs WebRTC. No application dependencies or build step.
+With Node.js and Git installed, you can launch directly from GitHub:
+
+```bash
+npx --yes github:HrishikeshLenin13/SecondLife --lan
+```
+
+**Source checkout requirements:** Node.js 20+ and a desktop browser that supports screen capture and WebRTC. The receiving browser needs WebRTC. No application dependencies or build step.
 
 ```bash
 # After downloading or cloning this repository:
@@ -57,6 +63,10 @@ These modes deliver media to the browser host. Applications that require a syste
 ## Use a phone as a control surface
 
 Choose **Use device as MIDI control surface**. After pairing, the device has eight pads and two continuous sliders. The host displays incoming messages immediately. Click **Connect MIDI output** and select an existing port to route the messages to a DAW or editing application. On macOS you can enable an IAC bus in Audio MIDI Setup. Pads send notes 36–43 on channel 1. Sliders send CC 16 and CC 17. On compatible phones, **Use tilt** maps orientation to CC 16 after permission. Sensor support can require trusted HTTPS.
+
+## Play tab audio on a spare device
+
+Choose **Play computer tab audio on device**, pair, and click **Choose tab audio**. Select a browser tab and turn on audio sharing in the browser picker. The receiver can unmute its player to listen. The adapter sends the audio track only. Availability depends on the host browser and selected source.
 
 ## Share a file
 

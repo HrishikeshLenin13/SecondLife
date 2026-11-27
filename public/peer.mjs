@@ -35,7 +35,7 @@ export class DisplayPeer {
 
   async publish(stream, capability = 'display') {
     if (this.role !== 'host') throw new Error('Only the host can publish a display.');
-    const tracks = capability === 'microphone' ? stream.getAudioTracks() : stream.getVideoTracks();
+    const tracks = ['microphone', 'speakers'].includes(capability) ? stream.getAudioTracks() : stream.getVideoTracks();
     for (const track of tracks) {
       if (track.kind !== 'audio') track.contentHint = capability === 'camera' ? 'motion' : 'detail';
       this.pc.addTrack(track, stream);

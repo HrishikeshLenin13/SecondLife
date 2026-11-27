@@ -23,7 +23,7 @@ export class Broker {
   }
 
   create(capability = 'display') {
-    if (!['display', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
+    if (!['display', 'speakers', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
     this.sweep();
     if (this.sessions.size >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
     const s = {
@@ -84,7 +84,7 @@ export class Broker {
     const s = this.get(key);
     const role = this.role(s, secret);
     if (s.state !== 'approved') throw new BrokerError(409, 'Pairing has not been approved.');
-    if (!validSignal(message, s.capability === 'display' ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
+    if (!validSignal(message, ['display', 'speakers'].includes(s.capability) ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
     const target = role === 'host' ? 'viewer' : 'host';
     if (s.messages[target].length >= 128) throw new BrokerError(429, 'Receiver is not keeping up.');
     s.messages[target].push(message);

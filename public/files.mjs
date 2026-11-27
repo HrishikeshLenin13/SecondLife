@@ -50,7 +50,7 @@ export class FileShelf {
   receive(data) {
     if (data instanceof ArrayBuffer) {
       const f = this.incoming;
-      if (!f?.accepted || data.byteLength === 0 || data.byteLength > chunkSize || f.bytes + data.byteLength > f.size) return this.fail('Invalid file data.');
+      if (!f?.accepted || data.byteLength === 0 || data.byteLength !== Math.min(chunkSize, f.size - f.bytes)) return this.fail('Invalid file data.');
       f.chunks.push(data);
       f.bytes += data.byteLength;
       this.ui.status.textContent = 'Received ' + Math.floor(100 * f.bytes / f.size) + '%';

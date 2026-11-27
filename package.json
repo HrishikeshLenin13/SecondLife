@@ -14,5 +14,18 @@
     "check": "node --check src/index.mjs && node --check src/broker.mjs && node --check public/app.mjs && node --check public/peer.mjs && npm test",
     "test:browser": "node test/browser.mjs",
     "display:mac": "go -C native/macdisplay run -mod=readonly ."
-  }
+  },
+  "bin": {
+    "secondlife": "bin/secondlife.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "native",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY.md"
+  ]
 }

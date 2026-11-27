@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const role = document.body.dataset.role;
 const video = $('video');
 let session = null, peer = null, stream = null, previousStats = null;
-let controls = null;
+let controls = null, disconnectTimer = null;
 let generation = 0, pollTimer = null, lastState = null, statsTimer = null;
 
 function status(text, error = false) {
@@ -53,13 +53,14 @@ function setupPeer() {
   if (peer) return peer;
   const current = session;
   peer = new DisplayPeer({
-    role: current.capability === 'display' ? role : (role === 'host' ? 'viewer' : 'host'),
+    role: ['display', 'speakers'].includes(current.capability) ? role : (role === 'host' ? 'viewer' : 'host'),
     send: (message) => control('signal', message, current),
     onStream: (media) => {
       video.srcObject = media;
       video.hidden = false;
       show('placeholder', false);
       if ($('fullscreen')) $('fullscreen').disabled = false;
+      if (current.capability === 'speakers') status('Tab audio connected. Use the player volume control to listen.');
       if (current.capability === 'microphone') status('Microphone connected. Use the player volume control to listen.');
       video.play().catch(() => status('Tap the video play button to view.'));
     },
@@ -69,7 +70,13 @@ function setupPeer() {
       badge(id, state.toUpperCase(), state === 'connected');
       if (state === 'connected') status('Connected directly to your paired device.');
       if (state === 'failed' || state === 'closed') void finish('Connection ended. Create a fresh invitation to reconnect.', true);
-      if (state === 'disconnected') status('Connection interrupted. Waiting for the network…', true);
+      clearTimeout(disconnectTimer);
+      if (state === 'disconnected') {
+        status('Connection interrupted. Waiting for the network…', true);
+        disconnectTimer = setTimeout(() => {
+          if (session === current) void finish('Device disconnected. Capture stopped.', true);
+        }, 15_000);
+      }
     },
     onError: (error) => { if (session === current) void finish('Signaling failed: ' + error.message, true); },
   });
@@ -83,6 +90,7 @@ function setupPeer() {
 }
 
 function clearMedia() {
+  clearTimeout(disconnectTimer);
   controls?.close(); controls = null;
   peer?.close(); peer = null;
   if (stream) {
@@ -164,7 +172,8 @@ function startPolling() {
         if (result.state === 'approved') {
           if (role === 'host') {
             show('approval', false); $('code').textContent = '';
-            if (current.capability === 'display') {
+            if (['display', 'speakers'].includes(current.capability)) {
+              $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Choose screen';
               $('share').disabled = false;
               status('Device approved. Choose a screen or window to begin.');
             } else {
@@ -174,7 +183,7 @@ function startPolling() {
             }
           } else {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
-            if (current.capability === 'display') {
+            if (['display', 'speakers'].includes(current.capability)) {
               status('Host approved your device. Waiting for the display.');
             } else {
               if (channelLabels[current.capability]) {
@@ -272,15 +281,23 @@ async function hostInit() {
     }
     $('share').disabled = true;
     try {
-      const media = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      const media = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: current.capability === 'speakers' });
       if (session !== current) { media.getTracks().forEach((track) => track.stop()); return; }
       stream = media;
+      if (current.capability === 'speakers' && !media.getAudioTracks().length) {
+        media.getTracks().forEach(track => track.stop());
+        stream = null;
+        $('share').disabled = false;
+        status('Choose a browser tab and enable Share tab audio in the picker.', true);
+        return;
+      }
       for (const track of media.getTracks()) track.addEventListener('ended', () => { if (session === current) void finish('Screen sharing stopped.'); }, { once: true });
       video.srcObject = media; show('placeholder', false); video.hidden = false;
+      video.muted = true;
       show('share', false); show('stop');
       badge('stream-badge', 'CONNECTING', false);
       status('Starting direct video stream…');
-      await setupPeer().publish(media);
+      await setupPeer().publish(media, current.capability);
       startStats();
     } catch (error) {
       if (session !== current) return;

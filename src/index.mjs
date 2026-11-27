@@ -131,7 +131,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
   return server;
 }
 
-async function main() {
+export async function main() {
   const { values } = parseArgs({ options: {
     lan: { type: 'boolean', default: false },
     port: { type: 'string', default: '4821' },
@@ -151,6 +151,10 @@ async function main() {
   } : null;
   const addresses = values.lan ? localAddresses() : [];
   const server = createApp({ addresses, tls });
+  server.once('error', err => {
+    console.error(err.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. Choose a different --port.' : err.message);
+    process.exitCode = 1;
+  });
   server.listen(port, values.lan ? '0.0.0.0' : '127.0.0.1', () => {
     const protocol = tls ? 'https' : 'http';
     console.log('\n  SecondLife  •  Screen viewing preview');
