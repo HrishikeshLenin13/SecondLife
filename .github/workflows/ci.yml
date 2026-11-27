@@ -38,10 +38,12 @@ jobs:
       - name: Build native display helper
         working-directory: native/macdisplay
         run: |
-          go mod tidy
-          go fmt ./...
+          go mod verify
           go vet ./...
           go build -o "$RUNNER_TEMP/secondlife-display" .
-          cat go.sum
       - name: Verify monitor creation and removal
         run: '"$RUNNER_TEMP/secondlife-display" -smoke'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: secondlife-display-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/secondlife-display
