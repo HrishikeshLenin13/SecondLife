@@ -100,3 +100,19 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SecondLife $version" --notes-file docs/release-notes.md dist/*.zip dist/*.sha256
+  receiver-engines:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium ${{ matrix.browser }}
+      - run: node test/playback.mjs
+        env:
+          RECEIVER_BROWSER: ${{ matrix.browser }}
