@@ -11,6 +11,7 @@ export class FrameDisplay {
     this.timer = null;
     this.objectUrl = null;
     this.version = 0;
+    this.lastFrameAt = null;
   }
 
   startSender() {
@@ -38,7 +39,13 @@ export class FrameDisplay {
       const response = await fetch(this.url + '?after=' + this.version, {
         headers: this.headers, cache: 'no-store', signal: this.abort.signal,
       });
-      if (response.status === 204) return;
+      if (response.status === 204) {
+        if (this.lastFrameAt !== null && Date.now() - this.lastFrameAt > 10_000) {
+          this.close();
+          this.onError(new Error('Display stopped updating. Reconnect to start a fresh session.'));
+        }
+        return;
+      }
       if (!response.ok) throw new Error('Display session ended.');
       const blob = await response.blob();
       const next = Number(response.headers.get('X-Frame-Version'));
@@ -50,6 +57,7 @@ export class FrameDisplay {
       this.image.src = this.objectUrl;
       if (previous) URL.revokeObjectURL(previous);
       this.version = next;
+      this.lastFrameAt = Date.now();
       this.onFrame();
     }, 120);
   }

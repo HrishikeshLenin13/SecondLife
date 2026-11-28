@@ -42,6 +42,7 @@ test('host publishes video tracks and accepts the answer; viewer cannot publish'
   const viewer = new DisplayPeer({ role: 'viewer', send: () => {} });
   await assert.rejects(() => viewer.publish({}), /Only the host/);
   assert.deepEqual(await viewer.stats(), { width: 640, height: 360, fps: 10, bytes: 30000, timestamp: 123 });
+  host.close(); viewer.close();
 });
 
 test('pending ICE is bounded and no outbound messages are sent after closing', async () => {
@@ -52,4 +53,13 @@ test('pending ICE is bounded and no outbound messages are sent after closing', a
   peer.close();
   await peer.queue({ type: 'answer', sdp: 'unused' });
   assert.deepEqual(sends, []);
+});
+
+test('negotiation timeout reports a failure instead of hanging indefinitely', async () => {
+  let report;
+  const failed = new Promise(resolve => { report = resolve; });
+  const peer = new DisplayPeer({ role: 'host', send: () => {}, onError: report, connectTimeoutMs: 10 });
+  await peer.publish({ getVideoTracks: () => [{ id: 'test' }] });
+  assert.match((await failed).message, /Direct connection timed out/);
+  peer.close();
 });

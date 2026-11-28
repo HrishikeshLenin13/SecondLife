@@ -1,13 +1,15 @@
 // WebRTC is used only for the explicitly chosen display stream. No data
 // channels or remote input are enabled in this capability.
 export class DisplayPeer {
-  constructor({ role, send, onStream = () => {}, onConnection = () => {}, onError = () => {} }) {
+  constructor({ role, send, onStream = () => {}, onConnection = () => {}, onError = () => {}, connectTimeoutMs = 30_000 }) {
     this.role = role;
     this.send = send;
     this.onError = onError;
     this.pendingIce = [];
     this.outbound = Promise.resolve();
     this.closed = false;
+    this.connectTimeoutMs = connectTimeoutMs;
+    this.connectTimer = null;
     this.pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
     this.pc.onicecandidate = ({ candidate }) => {
       if (candidate && !this.closed) this.queue({ type: 'ice', candidate: candidate.toJSON() });
@@ -15,7 +17,20 @@ export class DisplayPeer {
     this.pc.ontrack = ({ track, streams }) => {
       if (role === 'viewer') onStream(streams[0] || new MediaStream([track]));
     };
-    this.pc.onconnectionstatechange = () => onConnection(this.pc.connectionState);
+    this.pc.onconnectionstatechange = () => {
+      if (['connected', 'failed', 'closed'].includes(this.pc.connectionState)) clearTimeout(this.connectTimer);
+      onConnection(this.pc.connectionState);
+    };
+  }
+
+  armConnectionTimeout() {
+    if (this.connectTimer || this.closed || this.pc.connectionState === 'connected') return;
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      if (!this.closed && this.pc.connectionState !== 'connected') {
+        this.onError(new Error('Direct connection timed out. Check the devices are on the same network. For display sharing, try compatibility mode with trusted HTTPS.'));
+      }
+    }, this.connectTimeoutMs);
   }
 
   queue(message) {
@@ -29,6 +44,7 @@ export class DisplayPeer {
     const channel = this.pc.createDataChannel(label, { ordered: true });
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
+    this.armConnectionTimeout();
     await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
     return channel;
   }
@@ -42,6 +58,7 @@ export class DisplayPeer {
     }
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
+    this.armConnectionTimeout();
     await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
   }
 
@@ -57,6 +74,7 @@ export class DisplayPeer {
     }
     const expected = this.role === 'viewer' ? 'offer' : 'answer';
     if (message.type !== expected) return;
+    this.armConnectionTimeout();
     await this.pc.setRemoteDescription({ type: message.type, sdp: message.sdp });
     for (const candidate of this.pendingIce.splice(0)) await this.pc.addIceCandidate(candidate);
     if (this.role === 'viewer') {
@@ -79,6 +97,7 @@ export class DisplayPeer {
 
   close() {
     this.closed = true;
+    clearTimeout(this.connectTimer);
     this.pc.close();
     this.pendingIce.length = 0;
   }
