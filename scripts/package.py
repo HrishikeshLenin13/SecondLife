@@ -26,12 +26,12 @@ def launch_file(path, content):
     path.write_text(content, encoding='utf-8')
     path.chmod(0o755)
 
-def smoke(folder, exe, extend=False):
+def smoke(folder, exe, monitor_state=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     command = [str(folder / exe), 'bin/secondlife.mjs', '--port', str(port)]
-    if extend:
+    if monitor_state:
         command.extend(['--extend', '--display-width', '1280', '--display-height', '720'])
     log = tempfile.TemporaryFile()
     process = subprocess.Popen(command, cwd=folder, stdout=log, stderr=subprocess.STDOUT)
@@ -42,11 +42,18 @@ def smoke(folder, exe, extend=False):
             try:
                 with urllib.request.urlopen(f'http://127.0.0.1:{port}/host', timeout=2) as response:
                     assert b'Pair a device' in response.read()
-                if extend:
-                    log.seek(0)
-                    if b' is active (' not in log.read():
+                origin = f'http://127.0.0.1:{port}'
+                if monitor_state:
+                    with urllib.request.urlopen(origin + '/api/host/info', timeout=2) as response:
+                        state = json.load(response).get('nativeDisplay')
+                    if state != monitor_state:
                         time.sleep(0.2)
                         continue
+                request = urllib.request.Request(origin + '/api/host/session',
+                    data=b'{"capability":"display"}',
+                    headers={'Origin': origin, 'Content-Type': 'application/json'})
+                with urllib.request.urlopen(request, timeout=2) as response:
+                    assert response.status == 201 and json.load(response)['invite']
                 return
             except OSError:
                 time.sleep(0.1)
@@ -63,7 +70,7 @@ def smoke(folder, exe, extend=False):
             log.seek(0)
             print(log.read().decode('utf-8', errors='replace'))
             log.close()
-        if extend and process.returncode != 0:
+        if monitor_state and process.returncode != 0:
             raise RuntimeError('Integrated monitor did not shut down cleanly')
 
 with tempfile.TemporaryDirectory() as temp:
@@ -109,7 +116,14 @@ with tempfile.TemporaryDirectory() as temp:
                 (check / item.filename).chmod(mode & 0o777)
     smoke(check / 'SecondLife', exe)
     if HOST == 'Darwin' and ARCH == 'arm64':
-        smoke(check / 'SecondLife', exe, extend=True)
+        extracted = check / 'SecondLife'
+        smoke(extracted, exe, monitor_state='active')
+        # Exercise both failure paths in the disposable extracted copy.
+        helper = extracted / 'secondlife-display'
+        helper.unlink()
+        smoke(extracted, exe, monitor_state='unavailable')
+        launch_file(helper, '#!/bin/sh\nkill -TERM $$\n')
+        smoke(extracted, exe, monitor_state='unavailable')
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n')
     print(archive.name, digest)

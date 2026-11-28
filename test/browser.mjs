@@ -2,12 +2,16 @@
 // not a real screen or private content. This exercises an actual WebRTC stream.
 import { createRequire } from 'node:module';
 import { strict as assert } from 'node:assert';
-import { createApp } from '../src/index.mjs';
+import { createApp, localAddresses } from '../src/index.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const server = createApp({ addresses: ['192.0.2.1'] });
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const testLan = process.env.SECONDLIFE_TEST_LAN === '1';
+const addresses = testLan ? localAddresses() : ['192.0.2.1'];
+if (testLan) assert.ok(addresses.length, 'The LAN test requires a non-loopback IPv4 address');
+const nativeDisplay = { state: 'starting' };
+const server = createApp({ addresses, nativeDisplay });
+await new Promise((resolve) => server.listen(0, testLan ? '0.0.0.0' : '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({
   headless: true,
@@ -54,14 +58,19 @@ try {
   assert.equal(await host.locator('#capability option[value=display-compat]').isDisabled(), true);
   assert.equal(await host.locator('#capability option[value=camera]').isDisabled(), true);
   assert.equal(await host.locator('#capability').inputValue(), 'display');
-  await host.locator('#address').selectOption(base);
-  assert.equal(await host.locator('#capability option[value=display-compat]').isDisabled(), false);
-  assert.equal(await host.locator('#capability option[value=camera]').isDisabled(), false);
+  await host.getByText('Starting the virtual monitor.', { exact: false }).waitFor();
+  nativeDisplay.state = 'unavailable';
+  await host.getByText('Virtual monitor unavailable.', { exact: false }).waitFor();
+  if (!testLan) await host.locator('#address').selectOption(base);
   await host.getByRole('button', { name: 'Create one-time invitation' }).click();
   const invitation = host.locator('#invite');
   await invitation.waitFor({ state: 'visible' });
-  assert.equal(await host.locator('#open-test').isVisible(), true);
+  assert.equal(await host.locator('#open-test').isVisible(), !testLan);
   await viewer.goto(await invitation.inputValue());
+  if (testLan) {
+    assert.equal(new URL(viewer.url()).hostname, addresses[0]);
+    assert.equal(await viewer.evaluate(() => window.isSecureContext), false);
+  }
   await viewer.getByRole('button', { name: 'Request connection' }).click();
   await viewer.locator('#viewer-code').waitFor({ state: 'visible' });
   await host.locator('#approval').waitFor({ state: 'visible' });
@@ -77,9 +86,13 @@ try {
   await viewer.locator('#join-card').waitFor({ state: 'visible' });
   assert.equal(await host.locator('#video').isVisible(), false);
 
+  await host.locator('#address').selectOption(base);
+  assert.equal(await host.locator('#capability option[value=display-compat]').isDisabled(), false);
+  assert.equal(await host.locator('#capability option[value=camera]').isDisabled(), false);
   // A second pairing exercises decline and re-pairing.
   await host.getByRole('button', { name: 'Create one-time invitation' }).click();
   await invitation.waitFor({ state: 'visible' });
+  assert.equal(await host.locator('#open-test').isVisible(), true);
   await viewer.goto(await invitation.inputValue());
   await viewer.getByRole('button', { name: 'Request connection' }).click();
   await host.locator('#approval').waitFor({ state: 'visible' });

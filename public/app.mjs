@@ -25,15 +25,28 @@ function badge(id, label, active) {
   el.replaceChildren(dot, document.createTextNode(' ' + label));
 }
 async function api(path, { body, secret, keepalive = false } = {}) {
-  const res = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(secret ? { Authorization: 'Bearer ' + secret } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: 'no-store', keepalive, signal: keepalive ? undefined : AbortSignal.timeout(9000),
-  });
-  const result = await res.json();
-  if (!res.ok) throw new Error(result.error || 'Request failed.');
-  return result;
+  const controller = keepalive ? null : new AbortController();
+  const timer = controller && setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(secret ? { Authorization: 'Bearer ' + secret } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store', keepalive, signal: controller?.signal,
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.error || 'Request failed.');
+    return result;
+  } catch (error) {
+    if (error instanceof TypeError || error.name === 'AbortError') {
+      throw new Error(role === 'host'
+        ? 'Cannot reach SecondLife. Open Start on Wi-Fi on this computer, keep its window open, then reload this page.'
+        : 'Cannot reach the host. Check that both devices are on the same Wi-Fi, then open a fresh invitation.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 function endpoint(action, current = session) {
   if (!current) throw new Error('No active session.');
@@ -337,6 +350,32 @@ function syncCapabilitySelection() {
       : 'For your first Wi-Fi test, choose View a computer display. Camera, microphone and compatibility display need trusted HTTPS.';
 }
 
+function monitorNotice(state) {
+  if (!state) return;
+  const messages = {
+    starting: 'Starting the virtual monitor. You can already pair a device.',
+    active: 'Virtual monitor ready. Choose SecondLife in the screen picker after pairing.',
+    unavailable: 'Virtual monitor unavailable. You can still pair a device and share an existing screen or window.',
+  };
+  const notice = $('monitor-notice');
+  let timer;
+  let closed = false;
+  function update(value) {
+    if (closed) return;
+    notice.hidden = !messages[value];
+    if (notice.textContent !== messages[value]) notice.textContent = messages[value] || '';
+    if (value === 'starting' || value === 'active') {
+      timer = setTimeout(refresh, value === 'starting' ? 1000 : 5000);
+    }
+  }
+  async function refresh() {
+    try { update((await api('/api/host/info')).nativeDisplay); }
+    catch { if (!closed) timer = setTimeout(refresh, 5000); }
+  }
+  addEventListener('pagehide', () => { closed = true; clearTimeout(timer); }, { once: true });
+  update(state);
+}
+
 async function hostInit() {
   $('capability').addEventListener('change', () => {
     syncCapabilitySelection();
@@ -458,6 +497,7 @@ async function hostInit() {
   $('end').addEventListener('click', () => void finish('Session ended.'));
   try {
     const info = await api('/api/host/info');
+    monitorNotice(info.nativeDisplay);
     const addresses = [...new Set([...info.addresses, location.origin])];
     $('address').replaceChildren(...addresses.map(value => new Option(
       value === location.origin ? 'This computer (test)' : 'Another device on Wi-Fi · ' + new URL(value).hostname, value
@@ -467,7 +507,9 @@ async function hostInit() {
     $('network-notice').textContent = info.secure ? 'HTTPS is enabled. Connect only using a certificate trusted by both devices.' :
       info.lan ? 'LAN preview: use only on a trusted private network. WebRTC media is encrypted, but HTTP signaling is not protected from network interception.' :
       'Loopback mode: test in another browser tab on this computer. Restart with --lan to enable spare devices.';
-    status('Host ready. Create an invitation to begin.');
+    status(info.lan && !info.addresses.length
+      ? 'No Wi-Fi address found. You can test on this computer now. To pair another device, connect to Wi-Fi and restart the host.'
+      : 'Host ready. Create an invitation to begin.');
   } catch (error) { status(error.message, true); }
 }
 

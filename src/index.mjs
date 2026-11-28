@@ -1,6 +1,7 @@
 import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
-import { access, readFile } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
+import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -22,8 +23,15 @@ const assets = new Map([
 ]);
 const loopback = (address) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);
 
-export function localAddresses() {
-  return [...new Set(Object.values(networkInterfaces()).flat()
+export function localAddresses(getInterfaces = networkInterfaces) {
+  let interfaces;
+  try {
+    interfaces = getInterfaces();
+  } catch (error) {
+    console.warn('Could not list network addresses:', error.message);
+    return [];
+  }
+  return [...new Set(Object.values(interfaces).flat()
     .filter((item) => item?.family === 'IPv4' && !item.internal)
     .map((item) => item.address))];
 }
@@ -62,7 +70,7 @@ function hostAllowed(value, port, addresses, secure) {
     value === name + ':' + port || ((secure ? port === 443 : port === 80) && value === name));
 }
 
-export function createApp({ broker = new Broker(), addresses = localAddresses(), tls = null } = {}) {
+export function createApp({ broker = new Broker(), addresses = localAddresses(), tls = null, nativeDisplay = null } = {}) {
   const secure = Boolean(tls);
   const protocol = secure ? 'https' : 'http';
   const handler = async (req, res) => {
@@ -101,7 +109,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         throw new BrokerError(403, 'Same-origin request required.');
       }
       if (pathname === '/api/host/info' && req.method === 'GET' && onHost) {
-        return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure });
+        return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure, ...(nativeDisplay && { nativeDisplay: nativeDisplay.state }) });
       }
       if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
         const data = await body(req);
@@ -178,20 +186,24 @@ export async function main() {
   const tls = values['tls-cert'] ? {
     cert: await readFile(values['tls-cert']), key: await readFile(values['tls-key']),
   } : null;
+  const nativeDisplay = values.extend ? { state: 'starting' } : null;
   let helperPath = null;
   const width = Number(values['display-width']);
   const height = Number(values['display-height']);
   if (values.extend) {
-    if (process.platform !== 'darwin') throw new Error('The integrated virtual monitor is available in the macOS download.');
     if (!Number.isInteger(width) || width < 640 || width > 4096 ||
         !Number.isInteger(height) || height < 360 || height > 4096) {
       throw new Error('Display dimensions must be integers in the supported range (640–4096 × 360–4096).');
     }
-    helperPath = fileURLToPath(new URL('../secondlife-display', import.meta.url));
-    try { await access(helperPath); } catch { throw new Error('Virtual monitor helper missing. Use the macOS release ZIP, or run npm run display:mac in a source checkout.'); }
+    if (process.platform === 'darwin') {
+      helperPath = fileURLToPath(new URL('../secondlife-display', import.meta.url));
+    } else {
+      nativeDisplay.state = 'unavailable';
+      console.warn('The virtual monitor requires Apple Silicon macOS. You can share an existing screen.');
+    }
   }
   const addresses = values.lan ? localAddresses() : [];
-  const server = createApp({ addresses, tls });
+  const server = createApp({ addresses, tls, nativeDisplay });
   server.once('error', err => {
     console.error(err.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. Choose a different --port.' : err.message);
     process.exitCode = 1;
@@ -214,18 +226,18 @@ export async function main() {
     const url = protocol + '://localhost:' + port + '/host';
     console.log('  Host: ' + url);
     if (helperPath) {
-      display = spawn(helperPath, ['-width', String(width), '-height', String(height)], { stdio: 'inherit' });
-      display.on('error', error => {
-        console.error('Could not start virtual monitor:', error.message);
-        process.exitCode = 1; shutdown();
+      display = spawn(helperPath, ['-width', String(width), '-height', String(height)], { stdio: ['ignore', 'pipe', 'inherit'] });
+      const output = createInterface({ input: display.stdout });
+      output.on('line', line => {
+        if (/^SecondLife monitor \d+ is active \(/.test(line)) nativeDisplay.state = 'active';
+        console.log(line);
       });
-      display.on('exit', code => {
+      display.once('error', error => console.error('Virtual monitor:', error.message));
+      // close follows either a spawn error or an exit, after stdout has drained.
+      display.once('close', () => {
         display = null;
-        if (!stopping) {
-          console.error('Virtual monitor stopped. Restart SecondLife to create another monitor.');
-          if (code) process.exitCode = 1;
-          shutdown();
-        }
+        nativeDisplay.state = 'unavailable';
+        if (!stopping) console.warn('Virtual monitor unavailable. The host is running. Pair a device to share an existing screen.');
       });
     }
     if (values.open) {

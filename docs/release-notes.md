@@ -1,3 +1,10 @@
+## Changes in beta 5
+
+- Keep the host and pairing session running if the optional virtual monitor is missing, blocked, or stops. The host page shows when the monitor is ready and when to choose an existing screen.
+- Keep same-computer pairing available when network interfaces cannot be listed.
+- Show recovery steps when a browser loses contact with the host.
+- Exercise ordinary HTTP display pairing through a non-loopback receiver address in Chromium. The Apple Silicon package check also creates a display invitation after a missing helper or a terminated helper.
+
 ## Changes in beta 4
 
 - The receiver selector distinguishes another Wi-Fi device from a test on the same computer.

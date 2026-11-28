@@ -30,7 +30,7 @@ Physical devices still need field verification. The release ZIPs are unsigned. S
 
 ## Quick start
 
-Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned.
+Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned. If macOS blocks the optional `secondlife-display` helper, dismiss the dialog with **Done**. In beta 5, the host stays open. Pair normally and choose an existing screen or window. On an older build, open **Start on Wi-Fi.command** to start that mode.
 
 With Node.js and Git installed, you can launch directly from GitHub:
 

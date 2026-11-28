@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../src/index.mjs';
+import { createApp, localAddresses } from '../src/index.mjs';
+
+test('local address lookup tolerates unavailable network information', () => {
+  assert.deepEqual(localAddresses(() => { throw new Error('Interface access denied'); }), []);
+});
 
 test('end-to-end HTTP pairing, signaling, isolation and close', async (t) => {
   const server = createApp({ addresses: [] });
