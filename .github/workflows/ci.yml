@@ -31,6 +31,10 @@ jobs:
           SECONDLIFE_TEST_LAN: "1"
       - name: Receive live browser-tab capture
         run: xvfb-run -a node test/tab-capture.mjs
+      - name: Verify whole-display capture across app switches
+        run: |
+          sudo apt-get install -y python3-tk
+          xvfb-run -a env SECONDLIFE_ISOLATED_DISPLAY=1 node test/tab-capture.mjs --monitor
   mac-display:
     runs-on: macos-latest
     steps:

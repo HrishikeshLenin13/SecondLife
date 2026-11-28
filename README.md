@@ -33,10 +33,10 @@ Physical devices still need field verification. The release ZIPs are unsigned. S
 If Node.js 20 or newer and npm are already installed, start Wi-Fi sharing from Terminal with the source-only release. It uses your existing Node installation and opens the host page. Leave Terminal open during sharing.
 
 ```sh
-npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.6/secondlife-0.2.0-beta.6.tgz -- secondlife --lan --open
+npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.7/secondlife-0.2.0-beta.7.tgz -- secondlife --lan --open
 ```
 
-After pairing, click **Choose browser tab** in desktop Chrome to share one webpage. Select the tab and confirm **Share** in the picker. **Choose screen** also offers windows and displays. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.
+After pairing, click **Share entire screen**, select **Entire Screen** in the browser picker, click the display thumbnail and confirm **Share**. The receiver follows visible changes on that display, including switching tabs or apps. In Chrome, **Choose browser tab** shares a single webpage. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.
 
 Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned. If macOS blocks the optional `secondlife-display` helper, dismiss the dialog with **Done**. In beta 5, the host stays open. Pair normally and choose an existing screen or window. On an older build, open **Start on Wi-Fi.command** to start that mode.
 
@@ -63,7 +63,7 @@ npm start -- --lan
 1. Open the host page on your computer, using the localhost URL printed in the terminal.
 2. Choose Another device on Wi-Fi, keep View a computer display selected, and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
 3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
-4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Choose a display quality preset before pairing and, on supported browsers, keep the receiver screen awake.
+4. Click **Share entire screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Choose a display quality preset before pairing and, on supported browsers, keep the receiver screen awake.
 5. Click **Stop sharing** whenever you want to end the stream.
 
 For a same-computer test, choose This computer (test), create an invitation, and click Open receiver in another tab.

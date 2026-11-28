@@ -28,7 +28,7 @@ try {
     });
   }
   await host.addInitScript(() => {
-    const failures = ['NotAllowedError', 'NotReadableError', 'InvalidStateError'];
+    const failures = ['NotAllowedError', 'NotReadableError', 'NotFoundError', 'InvalidStateError'];
     navigator.mediaDevices.getDisplayMedia = async () => {
       if (failures.length) throw new DOMException('Capture failed', failures.shift());
       const canvas = document.createElement('canvas');
@@ -59,7 +59,7 @@ try {
     await host.locator('#share').click();
   }
   await pairAndChoose();
-  for (const reason of ['Sharing was cancelled or permission was denied', 'could not read the selected screen', 'Bring this host tab to the front']) {
+  for (const reason of ['Sharing was cancelled or permission was denied', 'could not read the selected screen', 'reported no capture sources', 'Bring this host tab to the front']) {
     await host.getByText(reason, { exact: false }).waitFor();
     await host.locator('#share').click();
   }

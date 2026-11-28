@@ -202,7 +202,7 @@ async function finish(message, error = false, notify = true) {
     $('capability').disabled = false;
     $('display-quality').disabled = false;
     $('share').disabled = true;
-    show('share'); show('share-tab', false); show('capture-feedback', false); show('stop', false);
+    show('share'); show('source-label', false); show('share-tab', false); show('capture-feedback', false); show('stop', false);
     show('invite-panel', false); show('approval', false); show('end', false);
     $('invite').value = ''; $('code').textContent = '';
     $('open-test').removeAttribute('href'); show('open-test', false);
@@ -262,11 +262,11 @@ function startPolling() {
           if (role === 'host') {
             show('approval', false); $('code').textContent = '';
             if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
-              $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Choose screen';
+              $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Share entire screen';
               $('share').disabled = false;
               $('share-tab').disabled = false;
               show('share-tab', current.capability !== 'speakers' && /Chrom(?:e|ium)\//.test(navigator.userAgent));
-              status('Device approved. Choose a screen or window to begin.');
+              status(current.capability === 'speakers' ? 'Choose a browser tab and include tab audio.' : 'Select Entire Screen and click the display you want to mirror. Your receiver will follow tabs and apps on that display.');
             } else {
               show('share', false);
               setupPeer(); startStats();
@@ -393,14 +393,14 @@ function captureFeedback(error) {
   const reasons = {
     NotAllowedError: 'Sharing was cancelled or permission was denied. Choose a source in the picker and confirm Share. Your device is still paired.',
     NotReadableError: 'The browser could not read the selected screen. Try another window or browser tab. Your device is still paired.',
-    InvalidStateError: 'Bring this host tab to the front, then click Choose screen again.',
-    NotFoundError: 'The browser found no screen to share. Open a visible window on this computer, then try again.',
+    InvalidStateError: 'Bring this host tab to the front, then click the share button again.',
+    NotFoundError: 'The browser reported no capture sources. On the computer with the display, use a desktop browser and check whether its picker lists a screen. Your device is still paired.',
     AbortError: 'Capture was interrupted. Choose a screen again when you are ready.',
     NotSupportedError: 'This browser cannot capture a display here. Open the host in a desktop browser that supports screen sharing.',
   };
   $('capture-reason').textContent = reasons[error.name] || 'The browser could not start capture (' + (error.name || 'unknown error') + '). Try another window.';
   $('capture-help').open = false;
-  show('capture-help', /Mac/i.test(navigator.platform) && ['NotAllowedError', 'NotReadableError'].includes(error.name));
+  show('capture-help', /Mac/i.test(navigator.platform) && ['NotAllowedError', 'NotReadableError', 'NotFoundError'].includes(error.name));
   show('capture-feedback');
 }
 
@@ -499,7 +499,7 @@ async function hostInit() {
       const [width, height, fps] = current.capability === 'display-compat'
         ? [1280, 720, 10] : presets[$('display-quality').value];
       const media = await navigator.mediaDevices.getDisplayMedia({
-        video: preferTab || current.capability === 'speakers' ? { displaySurface: 'browser' } : true,
+        video: { displaySurface: preferTab || current.capability === 'speakers' ? 'browser' : 'monitor' },
         audio: current.capability === 'speakers',
       });
       if (session !== current) { media.getTracks().forEach((track) => track.stop()); return; }
@@ -521,6 +521,16 @@ async function hostInit() {
         catch { /* The selected source can still be shared at its native quality. */ }
       }
       if (session !== current) return;
+      if (current.capability !== 'speakers') {
+        const source = track?.getSettings?.().displaySurface;
+        const sourceLabels = {
+          monitor: 'Sharing your entire display. Switching tabs and apps on this display is visible.',
+          window: 'Sharing one window. Other apps stay outside the stream.',
+          browser: 'Sharing one browser tab. Other tabs stay outside the stream.',
+        };
+        $('source-label').textContent = sourceLabels[source] || 'Sharing the source you selected in the browser.';
+        show('source-label');
+      }
       video.srcObject = media; show('placeholder', false); video.hidden = false;
       video.muted = true;
       show('share', false); show('share-tab', false); show('stop');

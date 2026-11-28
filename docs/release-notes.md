@@ -1,3 +1,8 @@
+## Changes in beta 7
+
+- The main display button requests an entire monitor. Select a display thumbnail in the browser picker to mirror tab changes and app switches.
+- The host identifies the actual capture surface when the browser reports it. It also provides Mac permission guidance when the browser returns no sources.
+
 ## Changes in beta 6
 
 - Start the host with an existing Node.js installation using the source-only npm archive. This route uses no SecondLife native launcher or virtual monitor helper.

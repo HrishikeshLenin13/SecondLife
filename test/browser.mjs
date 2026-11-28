@@ -76,7 +76,7 @@ try {
   await host.locator('#approval').waitFor({ state: 'visible' });
   assert.equal(await viewer.locator('#viewer-code').textContent(), await host.locator('#code').textContent());
   await host.getByRole('button', { name: 'Approve', exact: true }).click();
-  await host.getByRole('button', { name: 'Choose screen' }).click();
+  await host.getByRole('button', { name: 'Share entire screen' }).click();
   await viewer.waitForFunction(() => {
     const v = document.querySelector('video');
     return v.videoWidth === 640 && v.videoHeight === 360 && v.currentTime > 0;
