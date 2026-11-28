@@ -29,6 +29,8 @@ jobs:
       - run: npm run test:browser
         env:
           SECONDLIFE_TEST_LAN: "1"
+      - name: Receive live browser-tab capture
+        run: xvfb-run -a node test/tab-capture.mjs
   mac-display:
     runs-on: macos-latest
     steps:
@@ -78,6 +80,17 @@ jobs:
         with:
           name: secondlife-display-${{ runner.os }}-${{ runner.arch }}
           path: helper
+      - if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        name: Pack and launch the source-only CLI with installed Node
+        run: |
+          mkdir -p dist
+          npm pack --ignore-scripts --pack-destination dist
+          archive="$PWD/dist/secondlife-$(node -p "require('./package.json').version").tgz"
+          (cd dist && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")
+          cd "$(mktemp -d)"
+          npm exec --yes --package="$archive" -- secondlife --help | grep 'Usage:'
+          npm install --ignore-scripts --no-audit --no-fund "$archive"
+          node "$GITHUB_WORKSPACE/scripts/test-source-package.mjs"
       - run: python scripts/package.py
         env:
           SECOND_LIFE_EXPECTED_ARCH: ${{ runner.arch }}
@@ -103,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
-          gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SecondLife $version" --notes-file docs/release-notes.md dist/*.zip dist/*.sha256
+          gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SecondLife $version" --notes-file docs/release-notes.md dist/*.zip dist/*.tgz dist/*.sha256
   receiver-engines:
     name: Display from ${{ matrix.host }} to ${{ matrix.receiver }} on ${{ matrix.os }}
     strategy:

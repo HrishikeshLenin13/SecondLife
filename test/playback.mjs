@@ -28,12 +28,9 @@ try {
     });
   }
   await host.addInitScript(() => {
-    let firstAttempt = true;
+    const failures = ['NotAllowedError', 'NotReadableError', 'InvalidStateError'];
     navigator.mediaDevices.getDisplayMedia = async () => {
-      if (firstAttempt) {
-        firstAttempt = false;
-        throw new DOMException('User cancelled', 'NotAllowedError');
-      }
+      if (failures.length) throw new DOMException('Capture failed', failures.shift());
       const canvas = document.createElement('canvas');
       canvas.width = 320; canvas.height = 240;
       const ctx = canvas.getContext('2d');
@@ -62,8 +59,10 @@ try {
     await host.locator('#share').click();
   }
   await pairAndChoose();
-  await host.getByText('No screen selected. You can try again.').waitFor();
-  await host.locator('#share').click();
+  for (const reason of ['Sharing was cancelled or permission was denied', 'could not read the selected screen', 'Bring this host tab to the front']) {
+    await host.getByText(reason, { exact: false }).waitFor();
+    await host.locator('#share').click();
+  }
   if (hostName === 'firefox') {
     // A Mac runner may have no usable direct ICE route. Exercise the recovery
     // offered by the product if the host reports that condition.

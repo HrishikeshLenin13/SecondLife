@@ -202,7 +202,7 @@ async function finish(message, error = false, notify = true) {
     $('capability').disabled = false;
     $('display-quality').disabled = false;
     $('share').disabled = true;
-    show('share'); show('stop', false);
+    show('share'); show('share-tab', false); show('capture-feedback', false); show('stop', false);
     show('invite-panel', false); show('approval', false); show('end', false);
     $('invite').value = ''; $('code').textContent = '';
     $('open-test').removeAttribute('href'); show('open-test', false);
@@ -264,6 +264,8 @@ function startPolling() {
             if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
               $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Choose screen';
               $('share').disabled = false;
+              $('share-tab').disabled = false;
+              show('share-tab', current.capability !== 'speakers' && /Chrom(?:e|ium)\//.test(navigator.userAgent));
               status('Device approved. Choose a screen or window to begin.');
             } else {
               show('share', false);
@@ -387,6 +389,21 @@ function monitorNotice(state) {
   update(state);
 }
 
+function captureFeedback(error) {
+  const reasons = {
+    NotAllowedError: 'Sharing was cancelled or permission was denied. Choose a source in the picker and confirm Share. Your device is still paired.',
+    NotReadableError: 'The browser could not read the selected screen. Try another window or browser tab. Your device is still paired.',
+    InvalidStateError: 'Bring this host tab to the front, then click Choose screen again.',
+    NotFoundError: 'The browser found no screen to share. Open a visible window on this computer, then try again.',
+    AbortError: 'Capture was interrupted. Choose a screen again when you are ready.',
+    NotSupportedError: 'This browser cannot capture a display here. Open the host in a desktop browser that supports screen sharing.',
+  };
+  $('capture-reason').textContent = reasons[error.name] || 'The browser could not start capture (' + (error.name || 'unknown error') + '). Try another window.';
+  $('capture-help').open = false;
+  show('capture-help', /Mac/i.test(navigator.platform) && ['NotAllowedError', 'NotReadableError'].includes(error.name));
+  show('capture-feedback');
+}
+
 async function hostInit() {
   $('retry-compat').addEventListener('click', () => {
     $('capability').value = 'display-compat';
@@ -469,18 +486,20 @@ async function hostInit() {
     try { await control('resolve', { approved: false }); await finish('Receiver declined. Create a new invitation.', false, false); }
     catch (error) { status(error.message, true); }
   });
-  $('share').addEventListener('click', async () => {
+  const chooseSource = async preferTab => {
     const current = session;
     if (!current || lastState !== 'approved') return;
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      status('Display capture is unavailable. Open the host on localhost using a supported desktop browser.', true); return;
+      captureFeedback({ name: 'NotSupportedError' }); return;
     }
     $('share').disabled = true;
+    $('share-tab').disabled = true;
+    show('capture-feedback', false);
     try {
       const [width, height, fps] = current.capability === 'display-compat'
         ? [1280, 720, 10] : presets[$('display-quality').value];
       const media = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: fps, max: fps }, width: { ideal: width }, height: { ideal: height } },
+        video: preferTab || current.capability === 'speakers' ? { displaySurface: 'browser' } : true,
         audio: current.capability === 'speakers',
       });
       if (session !== current) { media.getTracks().forEach((track) => track.stop()); return; }
@@ -489,13 +508,22 @@ async function hostInit() {
         media.getTracks().forEach(track => track.stop());
         stream = null;
         $('share').disabled = false;
+        $('share-tab').disabled = false;
         status('Choose a browser tab and enable Share tab audio in the picker.', true);
         return;
       }
       for (const track of media.getTracks()) track.addEventListener('ended', () => { if (session === current) void finish('Screen sharing stopped.'); }, { once: true });
+      // Request optional quality limits after the user has picked a source.
+      // Keep the browser's native settings when a track rejects these limits.
+      const track = media.getVideoTracks()[0];
+      if (track && current.capability !== 'speakers') {
+        try { await track.applyConstraints({ width: { max: width }, height: { max: height }, frameRate: { max: fps } }); }
+        catch { /* The selected source can still be shared at its native quality. */ }
+      }
+      if (session !== current) return;
       video.srcObject = media; show('placeholder', false); video.hidden = false;
       video.muted = true;
-      show('share', false); show('stop');
+      show('share', false); show('share-tab', false); show('stop');
       badge('stream-badge', 'CONNECTING', false);
       status('Starting direct video stream…');
       if (current.capability === 'display-compat') {
@@ -509,9 +537,15 @@ async function hostInit() {
     } catch (error) {
       if (session !== current) return;
       if (stream) await finish('Could not start sharing: ' + error.message, true);
-      else { status('No screen selected. You can try again.', true); $('share').disabled = false; }
+      else {
+        captureFeedback(error);
+        $('share').disabled = false;
+        $('share-tab').disabled = false;
+      }
     }
-  });
+  };
+  $('share').addEventListener('click', () => void chooseSource(false));
+  $('share-tab').addEventListener('click', () => void chooseSource(true));
   $('stop').addEventListener('click', () => void finish('Screen sharing stopped.'));
   $('end').addEventListener('click', () => void finish('Session ended.'));
   try {

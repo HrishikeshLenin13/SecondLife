@@ -1,3 +1,10 @@
+## Changes in beta 6
+
+- Start the host with an existing Node.js installation using the source-only npm archive. This route uses no SecondLife native launcher or virtual monitor helper.
+- Choose a browser tab directly in desktop Chrome. The browser asks which source to share.
+- Keep the receiver paired after capture errors and show focused guidance for permission, source availability, and an inactive host tab.
+- Apply display quality preferences after selection. If the source rejects the requested dimensions or frame rate, keep sharing at the browser's native settings.
+
 ## Changes in beta 5
 
 - Keep the host and pairing session running if the optional virtual monitor is missing, blocked, or stops. The host page shows when the monitor is ready and when to choose an existing screen.
