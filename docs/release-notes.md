@@ -1,3 +1,9 @@
+## Changes in beta 3
+
+- Direct connection negotiation times out with actionable guidance after 30 seconds instead of leaving the device waiting indefinitely.
+- Compatibility display stops and clears a frozen stream if it has no fresh frames for more than ten seconds.
+- Trusted HTTPS round-trip and negotiation timeout regression tests.
+
 ## Changes in beta 2
 
 - Lost signaling responses are retried until the browser acknowledges them.
