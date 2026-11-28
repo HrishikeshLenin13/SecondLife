@@ -1,6 +1,6 @@
 # Compatibility testing
 
-The Node suite checks pairing, expiry, role permissions, queue limits, HTTP handling and WebRTC signaling. CI runs it on Windows, macOS and Ubuntu with Node 20, 22 and 24. The macOS job creates and removes a virtual monitor and checks its active display ID. Packaged builds start from their extracted archives on each release runner.
+The Node suite checks pairing, expiry, role permissions, queue limits, HTTP handling, WebRTC signaling and a trusted TLS frame round trip (where OpenSSL is available). CI runs it on Windows, macOS and Ubuntu with Node 20, 22 and 24. The macOS job creates and removes a virtual monitor and checks its active display ID. Packaged builds start from their extracted archives on each release runner.
 
 The Chromium job opens isolated host and device browser sessions. It exercises video playback, stopping, repeat pairing, rejection, camera and microphone media with emulated capture devices, MIDI messages, file acceptance and byte comparison, and tab-audio track selection. Use `npm run test:browser` with the documented Playwright version.
 
