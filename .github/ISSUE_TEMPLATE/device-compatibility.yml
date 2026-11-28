@@ -1,0 +1,70 @@
+name: Device compatibility report
+description: Report a tested combination of computer, phone, tablet and browser.
+title: "[Compatibility] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for testing SecondLife. Please omit invitation URLs, private IP addresses, tokens, and private screen content.
+  - type: input
+    id: version
+    attributes:
+      label: SecondLife version
+      placeholder: 0.2.0-beta.2
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Computer model, OS, and browser version
+    validations:
+      required: true
+  - type: input
+    id: receiver
+    attributes:
+      label: Paired device model, OS, and browser version
+    validations:
+      required: true
+  - type: dropdown
+    id: capability
+    attributes:
+      label: Capability
+      options:
+        - Direct display
+        - Compatibility display
+        - macOS extended monitor
+        - Camera
+        - Microphone
+        - Speaker
+        - MIDI controls
+        - File sharing
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Connection type
+      options:
+        - Same Wi-Fi with HTTPS
+        - Same trusted Wi-Fi with HTTP
+        - Same computer (loopback)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Outcome
+      options:
+        - Pass
+        - Partial
+        - Fail
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Steps and observations
+      description: Include visible error messages, screen orientation, latency observations, and whether disconnect stopped capture.
+    validations:
+      required: true

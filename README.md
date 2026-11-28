@@ -4,6 +4,8 @@
 
 # SecondLife
 
+[![CI](https://github.com/HrishikeshLenin13/SecondLife/actions/workflows/ci.yml/badge.svg)](https://github.com/HrishikeshLenin13/SecondLife/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/HrishikeshLenin13/SecondLife?include_prereleases)](https://github.com/HrishikeshLenin13/SecondLife/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **Another screen. Already yours.**
 
 Use a spare device as a display, camera, microphone, speaker, or MIDI control surface. Transfer a selected file over the same pairing system. No required cloud account, subscription, or server-side video relay.
@@ -11,6 +13,20 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
 </div>
+
+## What you can do
+
+| Capability | How it works | Current validation |
+| --- | --- | --- |
+| Display | Share a screen or window to a browser | Chromium and Firefox integration |
+| Compatibility display | Send the latest JPEG frame via the local host | WebKit integration, HTTPS required over Wi-Fi |
+| Extended monitor | Create a native virtual monitor on macOS | Monitor lifecycle CI |
+| Camera and microphone | Send a chosen device camera or microphone to the host | Chromium with emulated devices, trusted HTTPS over Wi-Fi |
+| Speaker | Play shared browser tab audio on the receiver | Chromium integration |
+| Control surface | Send MIDI pads, sliders and optional tilt | Chromium message delivery; physical MIDI unverified |
+| File sharing | Offer, accept, and download a file | Chromium byte-for-byte transfer |
+
+Physical devices still need field verification. The release ZIPs are unsigned. See [compatibility testing](docs/testing.md).
 
 ## Quick start
 
@@ -131,7 +147,7 @@ On Linux, use `npx playwright install chromium --with-deps` if additional system
 
 ## Contributing
 
-We welcome reproducible compatibility reports, fixes, documentation and tested platform adapters. Read [CONTRIBUTING.md](CONTRIBUTING.md). Please don't claim unsupported devices or performance figures.
+We welcome reproducible [device compatibility reports](https://github.com/HrishikeshLenin13/SecondLife/issues/new/choose), fixes, documentation and tested platform adapters. Read [CONTRIBUTING.md](CONTRIBUTING.md). Please don't claim unsupported devices or performance figures.
 
 MIT licensed.
 

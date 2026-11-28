@@ -1,0 +1,18 @@
+name: Capability or feature request
+description: Suggest a hardware role or improvement.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the use case, hardware, and operating systems.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain how the user would pair, grant permission, use, and disconnect the capability.
+    validations:
+      required: true
