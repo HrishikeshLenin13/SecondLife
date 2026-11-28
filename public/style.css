@@ -24,3 +24,6 @@
 
 #camera-options { margin: 12px 0; }
 #camera-options label { display: block; margin-bottom: 6px; }
+
+#open-test { display: block; text-align: center; text-decoration: none; margin-top: 10px; }
+#open-test[hidden] { display: none !important; }

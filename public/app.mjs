@@ -182,6 +182,7 @@ async function finish(message, error = false, notify = true) {
     show('share'); show('stop', false);
     show('invite-panel', false); show('approval', false); show('end', false);
     $('invite').value = ''; $('code').textContent = '';
+    $('open-test').removeAttribute('href'); show('open-test', false);
     badge('stream-badge', 'STANDBY', false);
   } else {
     show('capture', false);
@@ -306,8 +307,45 @@ const presets = {
   economy: [1280, 720, 15],
 };
 
+const secureCapabilities = new Set(['camera', 'microphone', 'display-compat']);
+
+function addressSupportsSecureCapabilities(value) {
+  const address = new URL(value);
+  return address.protocol === 'https:' || ['127.0.0.1', 'localhost'].includes(address.hostname);
+}
+
+function sameComputer(value) {
+  return ['127.0.0.1', 'localhost'].includes(new URL(value).hostname);
+}
+
+function syncCapabilitySelection() {
+  const address = $('address').value;
+  if (!address) return;
+  const secure = addressSupportsSecureCapabilities(address);
+  for (const option of $('capability').options) {
+    const requiresSecure = secureCapabilities.has(option.value);
+    option.disabled = requiresSecure && !secure;
+    option.dataset.label ??= option.textContent;
+    option.textContent = option.dataset.label + (option.disabled ? ' · HTTPS required over Wi-Fi' : '');
+  }
+  if ($('capability').selectedOptions[0]?.disabled) $('capability').value = 'display';
+  show('display-settings', $('capability').value === 'display');
+  $('capability-hint').textContent = sameComputer(address)
+    ? 'For testing, open the invitation in another tab on this computer.'
+    : secure
+      ? 'Both devices must trust the HTTPS certificate.'
+      : 'For your first Wi-Fi test, choose View a computer display. Camera, microphone and compatibility display need trusted HTTPS.';
+}
+
 async function hostInit() {
-  $('capability').addEventListener('change', () => show('display-settings', $('capability').value === 'display'));
+  $('capability').addEventListener('change', () => {
+    syncCapabilitySelection();
+    status('Ready. Create an invitation for the selected function.');
+  });
+  $('address').addEventListener('change', () => {
+    syncCapabilitySelection();
+    status('Ready. Create an invitation for the selected device.');
+  });
   $('studio').addEventListener('click', () => {
     document.body.classList.add('studio'); video.controls = false;
     $('exit-studio').focus();
@@ -326,9 +364,8 @@ async function hostInit() {
     $('capability').disabled = true;
     $('display-quality').disabled = true;
     try {
-      const address = new URL($('address').value);
-      if (['camera', 'microphone', 'display-compat'].includes(capability) && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
-        throw new Error('Start the host with a trusted HTTPS certificate for this capability over Wi-Fi.');
+      if (secureCapabilities.has(capability) && !addressSupportsSecureCapabilities($('address').value)) {
+        throw new Error('Select regular display for Wi-Fi, or choose This computer to test this capability locally.');
       }
       const data = await api('/api/host/session', { body: { capability } });
       session = { id: data.id, secret: data.hostToken, capability };
@@ -348,6 +385,8 @@ async function hostInit() {
         }
       }
       $('invite').value = url.href;
+      $('open-test').href = url.href;
+      show('open-test', sameComputer($('address').value));
       $('expiry').textContent = 'Single-use invitation · expires in 10 minutes';
       show('invite-panel'); show('end');
       status('Waiting for your spare device to request pairing.');
@@ -419,9 +458,12 @@ async function hostInit() {
   $('end').addEventListener('click', () => void finish('Session ended.'));
   try {
     const info = await api('/api/host/info');
-    const addresses = info.addresses.length ? info.addresses : [location.origin];
-    $('address').replaceChildren(...addresses.map((value) => new Option(value, value)));
-    $('address').disabled = false; $('create').disabled = false;
+    const addresses = [...new Set([...info.addresses, location.origin])];
+    $('address').replaceChildren(...addresses.map(value => new Option(
+      value === location.origin ? 'This computer (test)' : 'Another device on Wi-Fi · ' + new URL(value).hostname, value
+    )));
+    syncCapabilitySelection();
+    $('address').disabled = false; $('capability').disabled = false; $('create').disabled = false;
     $('network-notice').textContent = info.secure ? 'HTTPS is enabled. Connect only using a certificate trusted by both devices.' :
       info.lan ? 'LAN preview: use only on a trusted private network. WebRTC media is encrypted, but HTTP signaling is not protected from network interception.' :
       'Loopback mode: test in another browser tab on this computer. Restart with --lan to enable spare devices.';

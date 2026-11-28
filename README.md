@@ -53,12 +53,12 @@ npm start -- --lan
 ```
 
 1. Open the host page on your computer, using the localhost URL printed in the terminal.
-2. Choose the LAN address reachable by the spare device and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
+2. Choose Another device on Wi-Fi, keep View a computer display selected, and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
 3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
 4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Choose a display quality preset before pairing and, on supported browsers, keep the receiver screen awake.
 5. Click **Stop sharing** whenever you want to end the stream.
 
-For a same-computer test, use the default loopback-only mode and open the invitation in a second browser tab.
+For a same-computer test, choose This computer (test), create an invitation, and click Open receiver in another tab.
 
 ## Compatibility display for Safari and other browsers
 

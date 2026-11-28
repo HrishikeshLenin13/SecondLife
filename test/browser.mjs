@@ -6,7 +6,7 @@ import { createApp } from '../src/index.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const server = createApp({ addresses: [] });
+const server = createApp({ addresses: ['192.0.2.1'] });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({
@@ -50,9 +50,17 @@ try {
     });
   });
   await host.goto(base + '/host');
+  await host.locator('#create:enabled').waitFor();
+  assert.equal(await host.locator('#capability option[value=display-compat]').isDisabled(), true);
+  assert.equal(await host.locator('#capability option[value=camera]').isDisabled(), true);
+  assert.equal(await host.locator('#capability').inputValue(), 'display');
+  await host.locator('#address').selectOption(base);
+  assert.equal(await host.locator('#capability option[value=display-compat]').isDisabled(), false);
+  assert.equal(await host.locator('#capability option[value=camera]').isDisabled(), false);
   await host.getByRole('button', { name: 'Create one-time invitation' }).click();
   const invitation = host.locator('#invite');
   await invitation.waitFor({ state: 'visible' });
+  assert.equal(await host.locator('#open-test').isVisible(), true);
   await viewer.goto(await invitation.inputValue());
   await viewer.getByRole('button', { name: 'Request connection' }).click();
   await viewer.locator('#viewer-code').waitFor({ state: 'visible' });

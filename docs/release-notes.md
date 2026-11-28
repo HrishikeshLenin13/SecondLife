@@ -1,3 +1,10 @@
+## Changes in beta 4
+
+- The receiver selector distinguishes another Wi-Fi device from a test on the same computer.
+- The host disables capabilities that require HTTPS when an HTTP Wi-Fi receiver is selected, with regular display sharing remaining available.
+- Create a local invitation and open the receiver in another tab with a single link.
+- The browser integration test covers both address choices and the availability of secure-only capabilities.
+
 ## Changes in beta 3
 
 - Direct connection negotiation times out with actionable guidance after 30 seconds instead of leaving the device waiting indefinitely.
