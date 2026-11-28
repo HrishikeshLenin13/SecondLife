@@ -28,6 +28,10 @@ test('end-to-end HTTP pairing, signaling, isolation and close', async (t) => {
   const status = await (await request(prefix + '/status', undefined, v.viewerToken)).json();
   assert.equal(status.state, 'approved');
   assert.deepEqual(status.messages, [{ type: 'offer', sdp: 'test' }]);
+  const retry = await (await request(prefix + '/status', undefined, v.viewerToken)).json();
+  assert.deepEqual(retry.messages, status.messages);
+  const ack = await (await request(prefix + '/status?cursor=' + status.cursor, undefined, v.viewerToken)).json();
+  assert.deepEqual(ack.messages, []);
   assert.equal((await request(prefix + '/close', {}, v.viewerToken)).status, 200);
   assert.equal((await (await request(prefix + '/status', undefined, a.hostToken)).json()).state, 'closed');
 });

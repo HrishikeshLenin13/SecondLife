@@ -161,13 +161,13 @@ function startStats() {
 function startPolling() {
   const mine = ++generation;
   let failures = 0;
+  let cursor = 0;
   async function tick() {
     if (!session || mine !== generation) return;
     const current = session;
     try {
-      const result = await api(endpoint('status', current), { secret: current.secret });
+      const result = await api(endpoint('status', current) + '?cursor=' + cursor, { secret: current.secret });
       if (!session || mine !== generation) return;
-      failures = 0;
       if (['closed', 'declined'].includes(result.state)) {
         await finish(result.state === 'declined' ? 'The host declined this connection.' : 'Session ended.', false, false);
         return;
@@ -216,8 +216,16 @@ function startPolling() {
         if (message.type === 'stopped') {
           await finish('The host stopped sharing.', false, false); return;
         }
-        await setupPeer().receive(message);
+        try {
+          await setupPeer().receive(message);
+        } catch (error) {
+          if (session === current) await finish('Could not negotiate the connection: ' + error.message, true);
+          return;
+        }
+        if (mine !== generation) return;
       }
+      cursor = result.cursor;
+      failures = 0;
     } catch (error) {
       if (mine !== generation) return;
       failures++;

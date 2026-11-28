@@ -34,7 +34,12 @@ test('only the opposing credential can read queued signaling, in order', () => {
   assert.deepEqual(b.status(id, hostToken).messages, []);
   assert.throws(() => b.status(id, 'wrong'), { status: 403 });
   assert.deepEqual(b.status(id, viewerToken).messages, [offer, ice]);
-  assert.deepEqual(b.status(id, viewerToken).messages, []);
+  // A dropped HTTP response can be retried without losing signaling.
+  const retry = b.status(id, viewerToken);
+  assert.deepEqual(retry.messages, [offer, ice]);
+  assert.equal(retry.cursor, 2);
+  assert.deepEqual(b.status(id, viewerToken, retry.cursor).messages, []);
+  assert.throws(() => b.status(id, viewerToken, 3), { status: 400 });
   assert.throws(() => b.signal(id, viewerToken, offer), { status: 400 });
 });
 
@@ -69,4 +74,15 @@ test('active sessions expire, and signaling queue has a hard limit', () => {
   assert.throws(() => b.signal(a.id, a.hostToken, { type: 'offer', sdp: 'x' }), { status: 429 });
   clock = 200;
   assert.throws(() => b.status(a.id, a.viewerToken), { status: 404 });
+});
+
+test('rapid re-pairing preserves a bounded terminal history without exhausting active slots', () => {
+  const b = new Broker();
+  for (let i = 0; i < 100; i++) {
+    const s = paired(b);
+    b.close(s.id, s.viewerToken);
+    assert.equal(b.status(s.id, s.hostToken).state, 'closed');
+  }
+  assert.ok(b.sessions.size <= 64);
+  assert.ok(b.create().id);
 });

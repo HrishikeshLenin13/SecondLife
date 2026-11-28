@@ -70,7 +70,8 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
       const port = req.socket.localPort;
       const host = req.headers.host;
       if (!hostAllowed(host, port, addresses, secure)) throw new BrokerError(400, 'Unrecognized local host.');
-      const pathname = new URL(req.url, protocol + '://' + host).pathname;
+      const url = new URL(req.url, protocol + '://' + host);
+      const pathname = url.pathname;
       const onHost = loopback(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
       if (pathname === '/') {
         res.writeHead(302, { Location: onHost ? '/host' : '/view' });
@@ -108,7 +109,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         return json(res, 200, broker.join(key, data.invite));
       }
       const secret = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
-      if (action === 'status' && req.method === 'GET') return json(res, 200, broker.status(key, secret));
+      if (action === 'status' && req.method === 'GET') return json(res, 200, broker.status(key, secret, Number(url.searchParams.get('cursor') ?? 0)));
       if (req.method !== 'POST') throw new BrokerError(405, 'Method not allowed.');
       const data = await body(req);
       if (action === 'resolve') {

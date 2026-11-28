@@ -1,6 +1,6 @@
 # Capability protocol
 
-The host creates an expiring session on loopback with a capability name. A single peer redeems its invitation and both devices display the same verification code. The host approves before the broker accepts signaling. Each endpoint polls with its own in-memory bearer credential. SDP offers originate at the sending endpoint. Answers and ICE candidates complete the direct WebRTC connection.
+The host creates an expiring session on loopback with a capability name. A single peer redeems its invitation and both devices display the same verification code. The host approves before the broker accepts signaling. Each endpoint polls with its own in-memory bearer credential and acknowledges the last processed signaling cursor. Unacknowledged messages remain queued if a response is lost. SDP offers originate at the sending endpoint. Answers and ICE candidates complete the direct WebRTC connection.
 
 | Capability | Offerer | Payload |
 | --- | --- | --- |

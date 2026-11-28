@@ -25,11 +25,20 @@ export class Broker {
   create(capability = 'display') {
     if (!['display', 'speakers', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
     this.sweep();
-    if (this.sessions.size >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
+    const active = [...this.sessions.values()].filter(s => !['closed', 'declined'].includes(s.state));
+    if (active.length >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
+    // Keep recent terminal states available long enough for the other device to poll.
+    // Bound tombstones independently of active sessions.
+    if (this.sessions.size >= 64) {
+      const terminal = [...this.sessions].find(([, s]) => ['closed', 'declined'].includes(s.state));
+      if (terminal) this.sessions.delete(terminal[0]);
+    }
     const s = {
       capability, id: id(), invite: token(), host: token(), viewer: null, code: null,
       state: 'waiting', expiresAt: this.clock() + this.pairingMs,
       messages: { host: [], viewer: [] },
+      sent: { host: 0, viewer: 0 },
+      acknowledged: { host: 0, viewer: 0 },
     };
     this.sessions.set(s.id, s);
     return { id: s.id, invite: s.invite, hostToken: s.host, expiresAt: s.expiresAt };
@@ -60,12 +69,18 @@ export class Broker {
     throw new BrokerError(403, 'Invalid session credential.');
   }
 
-  status(key, secret) {
+  status(key, secret, cursor = 0) {
     const s = this.get(key);
     const role = this.role(s, secret);
+    if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > s.sent[role]) {
+      throw new BrokerError(400, 'Invalid signaling cursor.');
+    }
+    s.acknowledged[role] = Math.max(s.acknowledged[role], cursor);
+    s.messages[role] = s.messages[role].filter(entry => entry.seq > s.acknowledged[role]);
     return {
       state: s.state, role, code: s.state === 'pending' ? s.code : null,
-      expiresAt: s.expiresAt, messages: s.messages[role].splice(0),
+      expiresAt: s.expiresAt, messages: s.messages[role].map(entry => entry.message),
+      cursor: s.sent[role],
     };
   }
 
@@ -87,7 +102,7 @@ export class Broker {
     if (!validSignal(message, ['display', 'speakers'].includes(s.capability) ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
     const target = role === 'host' ? 'viewer' : 'host';
     if (s.messages[target].length >= 128) throw new BrokerError(429, 'Receiver is not keeping up.');
-    s.messages[target].push(message);
+    s.messages[target].push({ seq: ++s.sent[target], message });
     return { ok: true };
   }
 
