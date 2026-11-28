@@ -11,7 +11,7 @@ await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + app.address().port;
 const monitor = process.argv.includes('--monitor');
 if (monitor && !process.env.SECONDLIFE_ISOLATED_DISPLAY) throw new Error('Run the monitor test in a dedicated Xvfb desktop.');
-let browser, appWindow;
+let browser, receiverBrowser, appWindow;
 try {
   browser = await chromium.launch({ headless: false, channel: 'chromium',
     args: monitor ? ['--auto-select-screen-capture-source'] : ['--auto-select-tab-capture-source-by-title=' + title] });
@@ -21,7 +21,10 @@ try {
     body: '<title>' + title + '</title><body style="background:rgb(255,0,0)"></body>' }));
   await fixture.goto(base + '/capture-fixture');
   const host = await context.newPage();
-  const receiver = await context.newPage();
+  // Keep the receiver visible to its own browser even when the native fixture
+  // covers the entire host desktop, just as on a separate physical device.
+  if (monitor) receiverBrowser = await chromium.launch({ channel: 'chromium' });
+  const receiver = receiverBrowser ? await receiverBrowser.newPage() : await context.newPage();
   await host.goto(base + '/host');
   await host.locator('#create').click();
   await host.locator('#invite-panel').waitFor();
@@ -41,7 +44,7 @@ try {
     ctx.drawImage(video, video.videoWidth >> 1, video.videoHeight >> 1, 1, 1, 0, 0, 1, 1);
     const rgb = ctx.getImageData(0, 0, 1, 1).data;
     return rgb[index] > 180 && rgb[(index + 1) % 3] < 80 && rgb[(index + 2) % 3] < 80;
-  }, channel, { timeout: 25000 });
+  }, channel, { timeout: 25000, polling: 150 });
   await waitForColor(0);
   if (monitor) {
     // A separate native window covers the browser. A tab or window capture
@@ -52,13 +55,25 @@ try {
       'window.overrideredirect(True)',
       'window.geometry(f"{window.winfo_screenwidth()}x{window.winfo_screenheight()}+0+0")',
       'window.configure(bg="#00ff00")',
+      'window.update()',
       'window.lift()',
+      'print("Native window mapped:", window.winfo_viewable(), window.winfo_geometry(), flush=True)',
       'window.mainloop()',
     ].join('\n')], { stdio: 'inherit' });
   } else {
     await fixture.evaluate(() => { document.body.style.background = 'rgb(0,255,0)'; });
   }
-  await waitForColor(1);
+  await waitForColor(1).catch(async error => {
+    console.log('Host capture', await host.locator('video').evaluate(v => ({
+      time: v.currentTime, dimensions: [v.videoWidth, v.videoHeight], track: v.srcObject?.getVideoTracks()[0]?.getSettings(),
+    })));
+    console.log('Receiver video', await receiver.locator('video').evaluate(v => {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (v.videoWidth) ctx.drawImage(v, v.videoWidth >> 1, v.videoHeight >> 1, 1, 1, 0, 0, 1, 1);
+      return { time: v.currentTime, visibility: document.visibilityState, rgb: [...ctx.getImageData(0, 0, 1, 1).data] };
+    }));
+    throw error;
+  });
   assert.equal(await host.locator('video').evaluate(el => el.srcObject.getVideoTracks()[0].getSettings().displaySurface), monitor ? 'monitor' : 'browser');
   await host.locator('#source-label').getByText(monitor ? /entire display/ : /one browser tab/).waitFor();
   appWindow?.kill();
@@ -68,6 +83,7 @@ try {
   console.log(monitor ? 'Receiver followed a switch from a browser to a separate native app on the shared monitor.' : 'Received two verified colors from a browser tab using native getDisplayMedia.');
 } finally {
   appWindow?.kill();
+  await receiverBrowser?.close();
   await browser?.close();
   await new Promise(resolve => app.close(resolve));
 }
