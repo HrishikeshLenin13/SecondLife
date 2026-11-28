@@ -20,3 +20,5 @@ Use the exact beta ZIP for your host architecture. Note the host and spare devic
 | Long session | Record duration, battery use, reconnect behavior and observed heat or latency |
 
 Report results with `pass`, `fail` or `unavailable` for each tested combination. Omit invitation links and private content.
+
+The receiver interoperability job tests Firefox using WebRTC and WebKit using the compatibility JPEG display mode. Direct WebRTC to WebKit failed to establish ICE connectivity in earlier Linux and macOS CI runs; it remains experimental on that engine. Physical Safari/iOS compatibility still needs a real-device check.

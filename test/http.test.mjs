@@ -52,3 +52,31 @@ test('host pages and static assets are served with restrictive response headers'
   assert.deepEqual(info, { addresses: [], lan: false, secure: false });
   assert.equal((await fetch(base + '/unrecognized')).status, 404);
 });
+
+test('compatibility display carries only the latest approved JPEG and clears it on close', async (t) => {
+  const server = createApp({ addresses: [] });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const req = (path, secret, body, type = 'application/json') => fetch(base + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { ...(secret ? { Authorization: 'Bearer ' + secret } : {}),
+      ...(body === undefined ? {} : { Origin: base, 'Content-Type': type }) },
+    body: type === 'application/json' && body !== undefined ? JSON.stringify(body) : body,
+  });
+  const a = await (await req('/api/host/session', null, { capability: 'display-compat' })).json();
+  const prefix = '/api/session/' + a.id;
+  const v = await (await req(prefix + '/join', null, { invite: a.invite })).json();
+  const frame = Buffer.from([255,216,42,255,217]);
+  assert.equal((await req(prefix + '/frame', v.viewerToken)).status, 409);
+  await req(prefix + '/resolve', a.hostToken, { approved: true });
+  assert.equal((await req(prefix + '/frame', v.viewerToken)).status, 204);
+  assert.equal((await req(prefix + '/frame', v.viewerToken, frame, 'image/jpeg')).status, 403);
+  assert.equal((await req(prefix + '/frame', a.hostToken, frame, 'image/jpeg')).status, 204);
+  const result = await req(prefix + '/frame', v.viewerToken);
+  assert.equal(result.headers.get('x-frame-version'), '1');
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()), frame);
+  assert.equal((await req(prefix + '/frame?after=1', v.viewerToken)).status, 204);
+  await req(prefix + '/close', v.viewerToken, {});
+  assert.equal((await req(prefix + '/frame', v.viewerToken)).status, 409);
+});

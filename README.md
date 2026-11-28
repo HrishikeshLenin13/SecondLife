@@ -44,6 +44,10 @@ npm start -- --lan
 
 For a same-computer test, use the default loopback-only mode and open the invitation in a second browser tab.
 
+## Compatibility display for Safari and other browsers
+
+When the regular display mode cannot connect, choose **View display (compatibility, HTTPS)** before pairing. This mode delivers JPEG frames through the local host, scaled to fit 1280 × 720, with up to approximately eight updates per second. It is intended for reading documents and dashboards, and has no audio. On a spare device over Wi-Fi it requires trusted HTTPS. A localhost receiver can test it without TLS.
+
 ## Extend a Mac desktop
 
 On a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
@@ -80,7 +84,7 @@ Select **Share files between devices**, pair, then choose a file on either devic
 - Invitations are single-use, random, and expire after ten minutes. Host approval is mandatory.
 - WebRTC transports the selected media directly between paired browsers; no external STUN/TURN or relay is configured.
 - The sending device chooses when its display, camera or microphone becomes available. Each invitation grants a single capability.
-- No production runtime dependencies.
+- No npm runtime dependencies. Compatibility mode retains only the latest display frame in host memory.
 
 ## Status and limitations
 
@@ -120,9 +124,9 @@ On Linux, use `npx playwright install chromium --with-deps` if additional system
 - [x] Host/receiver interface and WebRTC display implementation.
 - [x] Host-controlled session approval and termination.
 - [ ] Confirm playback and pairing across real phones, tablets and desktop operating systems.
-- [ ] Package the host application for desktop distribution.
+- [x] Package the host application for desktop distribution.
 - [x] Add an experimental macOS virtual display helper with a lifecycle smoke test.
-- [ ] Prototype virtual camera, audio and programmable control-surface adapters.
+- [x] Implement browser camera, microphone, audio and MIDI control surface modes.
 - [ ] Define an open capability protocol and SDK after testing multiple adapters.
 
 ## Contributing

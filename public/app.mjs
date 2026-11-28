@@ -1,3 +1,4 @@
+import { FrameDisplay } from './compat.mjs';
 import { QrCode } from './vendor/qrcode.mjs';
 import { FileShelf } from './files.mjs';
 import { ControlSurface } from './controls.mjs';
@@ -7,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const role = document.body.dataset.role;
 const video = $('video');
 let session = null, peer = null, stream = null, previousStats = null;
-let controls = null, disconnectTimer = null;
+let controls = null, disconnectTimer = null, frameDisplay = null;
 let generation = 0, pollTimer = null, lastState = null, statsTimer = null;
 
 function status(text, error = false) {
@@ -43,6 +44,22 @@ function control(action, data, current = session) {
 function terminateSignal(current) {
   if (current) return api(endpoint('close', current), { body: {}, secret: current.secret, keepalive: true }).catch(() => {});
 }
+function createFrameDisplay(current) {
+  return new FrameDisplay({
+    url: endpoint('frame', current), secret: current.secret, video, image: $('frame-image'),
+    onFrame: (width, height) => {
+      if (session !== current) return;
+      const id = role === 'host' ? 'stream-badge' : 'receiver-state';
+      badge(id, 'LIVE', true);
+      show('placeholder', false);
+      $('quality').textContent = width ? width + ' × ' + height + ' · Compatibility' : 'Compatibility display';
+      if ($('fullscreen')) $('fullscreen').disabled = false;
+    },
+    onError: error => {
+      if (session === current) void finish(error.message, true);
+    },
+  });
+}
 const channelLabels = { controls: 'secondlife-midi-v1', files: 'secondlife-files-v1' };
 
 function attachChannel(capability, channel) {
@@ -53,7 +70,7 @@ function setupPeer() {
   if (peer) return peer;
   const current = session;
   peer = new DisplayPeer({
-    role: ['display', 'speakers'].includes(current.capability) ? role : (role === 'host' ? 'viewer' : 'host'),
+    role: ['display', 'display-compat', 'speakers'].includes(current.capability) ? role : (role === 'host' ? 'viewer' : 'host'),
     send: (message) => control('signal', message, current),
     onStream: (media) => {
       if (session !== current) return;
@@ -99,6 +116,7 @@ function setupPeer() {
 
 function clearMedia() {
   clearTimeout(disconnectTimer);
+  frameDisplay?.close(); frameDisplay = null;
   controls?.close(); controls = null;
   peer?.close(); peer = null;
   if (stream) {
@@ -182,7 +200,7 @@ function startPolling() {
         if (result.state === 'approved') {
           if (role === 'host') {
             show('approval', false); $('code').textContent = '';
-            if (['display', 'speakers'].includes(current.capability)) {
+            if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
               $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Choose screen';
               $('share').disabled = false;
               status('Device approved. Choose a screen or window to begin.');
@@ -193,8 +211,12 @@ function startPolling() {
             }
           } else {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
-            if (['display', 'speakers'].includes(current.capability)) {
+            if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
               status('Host approved your device. Waiting for the display.');
+              if (current.capability === 'display-compat') {
+                frameDisplay = createFrameDisplay(current);
+                frameDisplay.startReceiver();
+              }
             } else {
               if (channelLabels[current.capability]) {
                 const channel = await setupPeer().startChannel(channelLabels[current.capability]);
@@ -208,7 +230,7 @@ function startPolling() {
               status('Host approved. Start your ' + current.capability + ' when ready.');
               }
             }
-            setupPeer(); startStats();
+            if (current.capability !== 'display-compat') { setupPeer(); startStats(); }
           }
         }
       }
@@ -258,8 +280,8 @@ async function hostInit() {
     $('capability').disabled = true;
     try {
       const address = new URL($('address').value);
-      if (['camera', 'microphone'].includes(capability) && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
-        throw new Error('Start the host with a trusted HTTPS certificate for camera or microphone pairing over Wi-Fi.');
+      if (['camera', 'microphone', 'display-compat'].includes(capability) && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
+        throw new Error('Start the host with a trusted HTTPS certificate for this capability over Wi-Fi.');
       }
       const data = await api('/api/host/session', { body: { capability } });
       session = { id: data.id, secret: data.hostToken, capability };
@@ -327,8 +349,14 @@ async function hostInit() {
       show('share', false); show('stop');
       badge('stream-badge', 'CONNECTING', false);
       status('Starting direct video stream…');
-      await setupPeer().publish(media, current.capability);
-      startStats();
+      if (current.capability === 'display-compat') {
+        frameDisplay = createFrameDisplay(current);
+        frameDisplay.startSender();
+        status('Sharing selected display in compatibility mode.');
+      } else {
+        await setupPeer().publish(media, current.capability);
+        startStats();
+      }
     } catch (error) {
       if (session !== current) return;
       if (stream) await finish('Could not start sharing: ' + error.message, true);

@@ -12,6 +12,7 @@ const assets = new Map([
   ['/host', ['host.html', 'text/html; charset=utf-8']],
   ['/view', ['view.html', 'text/html; charset=utf-8']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/compat.mjs', ['compat.mjs', 'text/javascript; charset=utf-8']],
   ['/files.mjs', ['files.mjs', 'text/javascript; charset=utf-8']],
   ['/controls.mjs', ['controls.mjs', 'text/javascript; charset=utf-8']],
   ['/peer.mjs', ['peer.mjs', 'text/javascript; charset=utf-8']],
@@ -32,19 +33,24 @@ const json = (res, status, data) => {
   res.end(JSON.stringify(data));
 };
 
-async function body(req) {
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
-    throw new BrokerError(415, 'JSON body required.');
-  }
+async function readBounded(req, limit) {
   let length = 0;
   const chunks = [];
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > 80_000) throw new BrokerError(413, 'Request too large.');
+    if (length > limit) throw new BrokerError(413, 'Request too large.');
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new BrokerError(415, 'JSON body required.');
+  }
+  const bytes = await readBounded(req, 80_000);
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const parsed = JSON.parse(bytes.toString('utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
     return parsed;
   } catch { throw new BrokerError(400, 'Invalid JSON.'); }
@@ -65,7 +71,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Permissions-Policy', req.url?.split('?')[0] === '/view' ? 'camera=(self), microphone=(self), geolocation=(), display-capture=()' : 'camera=(), microphone=(), geolocation=(), display-capture=(self)');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
       const port = req.socket.localPort;
       const host = req.headers.host;
@@ -101,14 +107,31 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         const data = await body(req);
         return json(res, 201, broker.create(data.capability));
       }
-      const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close)$/);
+      const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close|frame)$/);
       if (!match) throw new BrokerError(404, 'Endpoint not found.');
       const [, key, action] = match;
       if (action === 'join' && req.method === 'POST') {
         const data = await body(req);
+        if (broker.get(key).capability === 'display-compat' && !secure && !onHost) {
+          throw new BrokerError(403, 'Compatibility display requires trusted HTTPS over Wi-Fi.');
+        }
         return json(res, 200, broker.join(key, data.invite));
       }
       const secret = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
+      if (action === 'frame') {
+        if (!secure && !onHost) throw new BrokerError(403, 'Compatibility display requires trusted HTTPS over Wi-Fi.');
+        if (req.method === 'POST') {
+          if (!onHost) throw new BrokerError(403, 'Only the local host can publish frames.');
+          broker.frameSession(key, secret, 'host');
+          if (req.headers['content-type'] !== 'image/jpeg') throw new BrokerError(415, 'JPEG frame required.');
+          broker.setFrame(key, secret, await readBounded(req, 512 * 1024));
+          res.writeHead(204); return res.end();
+        }
+        const frame = broker.getFrame(key, secret, Number(url.searchParams.get('after') ?? 0));
+        if (!frame) { res.writeHead(204); return res.end(); }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Frame-Version': String(frame.version) });
+        return res.end(frame.bytes);
+      }
       if (action === 'status' && req.method === 'GET') return json(res, 200, broker.status(key, secret, Number(url.searchParams.get('cursor') ?? 0)));
       if (req.method !== 'POST') throw new BrokerError(405, 'Method not allowed.');
       const data = await body(req);

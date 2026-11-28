@@ -39,6 +39,8 @@ try {
     };
   });
   await host.goto(base + '/host');
+  const compat = process.env.RECEIVER_BROWSER === 'webkit';
+  if (compat) await host.locator('#capability').selectOption('display-compat');
   await host.locator('#create').click();
   await host.locator('#invite-panel').waitFor();
   await device.goto(await host.locator('#invite').inputValue());
@@ -47,10 +49,14 @@ try {
   assert.equal(await host.locator('#code').textContent(), await device.locator('#viewer-code').textContent());
   await host.locator('#approve').click();
   await host.locator('#share').click();
-  await device.waitForFunction(() => {
+  await device.waitForFunction(compat => {
+    if (compat) {
+      const image = document.querySelector('#frame-image');
+      return !image.hidden && image.complete && image.naturalWidth === 320;
+    }
     const player = document.querySelector('video');
     return player.currentTime > 0 && player.videoWidth === 320;
-  }, undefined, { timeout: 30000 }).catch(async error => {
+  }, compat, { timeout: 30000 }).catch(async error => {
     for (const [name, page] of [['host', host], ['receiver', device]]) {
       console.log(name, await page.evaluate(async () => {
         const v = document.querySelector('video');
@@ -72,7 +78,7 @@ try {
   });
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
-  console.log('Paired, decoded video and disconnected with ' + process.env.RECEIVER_BROWSER);
+  console.log('Paired, received display and disconnected with ' + process.env.RECEIVER_BROWSER + (compat ? ' (JPEG compatibility mode)' : ' (WebRTC)'));
 } finally {
   await deviceBrowser?.close();
   await hostBrowser?.close();

@@ -5,6 +5,7 @@ The host creates an expiring session on loopback with a capability name. A singl
 | Capability | Offerer | Payload |
 | --- | --- | --- |
 | display | Host | Selected display video track |
+| display-compat | Host | Latest approved JPEG frame via local HTTPS (loopback HTTP for tests) |
 | speakers | Host | Audio track from the chosen browser tab |
 | camera | Device | Camera video track |
 | microphone | Device | Microphone audio track |
@@ -18,3 +19,5 @@ File offers contain a name and size. Acceptance enables 16 KiB binary chunks and
 The optional macOS helper owns one virtual display for its process lifetime. The browser captures that display through the ordinary system picker. Closing the helper releases the display.
 
 Each new capability needs a broker entry, a sender and receiver implementation, permission handling, session teardown, and an integration check covering its normal entry point. HTTP mode is limited to trusted local networks. Use trusted HTTPS for authenticated transport.
+
+Compatibility display uses a separate authenticated frame endpoint. The host accepts only bounded JPEG frames after approval and the receiver requests newer versions. Frames are never stored to disk and the session clears the last frame on close. A remote receiver requires HTTPS.

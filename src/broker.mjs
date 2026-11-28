@@ -23,7 +23,7 @@ export class Broker {
   }
 
   create(capability = 'display') {
-    if (!['display', 'speakers', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
+    if (!['display', 'display-compat', 'speakers', 'camera', 'microphone', 'controls', 'files'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
     this.sweep();
     const active = [...this.sessions.values()].filter(s => !['closed', 'declined'].includes(s.state));
     if (active.length >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
@@ -37,6 +37,7 @@ export class Broker {
       capability, id: id(), invite: token(), host: token(), viewer: null, code: null,
       state: 'waiting', expiresAt: this.clock() + this.pairingMs,
       messages: { host: [], viewer: [] },
+      frame: null, frameVersion: 0,
       sent: { host: 0, viewer: 0 },
       acknowledged: { host: 0, viewer: 0 },
     };
@@ -99,11 +100,35 @@ export class Broker {
     const s = this.get(key);
     const role = this.role(s, secret);
     if (s.state !== 'approved') throw new BrokerError(409, 'Pairing has not been approved.');
+    if (s.capability === 'display-compat') throw new BrokerError(409, 'This session uses compatibility frames.');
     if (!validSignal(message, ['display', 'speakers'].includes(s.capability) ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
     const target = role === 'host' ? 'viewer' : 'host';
     if (s.messages[target].length >= 128) throw new BrokerError(429, 'Receiver is not keeping up.');
     s.messages[target].push({ seq: ++s.sent[target], message });
     return { ok: true };
+  }
+
+  frameSession(key, secret, role) {
+    const s = this.get(key);
+    if (this.role(s, secret) !== role) throw new BrokerError(403, 'Incorrect frame credential.');
+    if (s.capability !== 'display-compat' || s.state !== 'approved') throw new BrokerError(409, 'No approved compatibility display session.');
+    return s;
+  }
+
+  setFrame(key, secret, bytes) {
+    const s = this.frameSession(key, secret, 'host');
+    if (!Buffer.isBuffer(bytes) || bytes.length < 4 || bytes.length > 512 * 1024 ||
+      bytes[0] !== 255 || bytes[1] !== 216 || bytes[bytes.length - 2] !== 255 || bytes[bytes.length - 1] !== 217) {
+      throw new BrokerError(400, 'Invalid JPEG frame.');
+    }
+    s.frame = bytes;
+    s.frameVersion++;
+  }
+
+  getFrame(key, secret, after) {
+    const s = this.frameSession(key, secret, 'viewer');
+    if (!Number.isSafeInteger(after) || after < 0) throw new BrokerError(400, 'Invalid frame version.');
+    return s.frame && s.frameVersion > after ? { bytes: s.frame, version: s.frameVersion } : null;
   }
 
   close(key, secret) {
@@ -112,6 +137,7 @@ export class Broker {
     s.state = 'closed';
     s.code = null;
     s.messages = { host: [], viewer: [] };
+    s.frame = null;
     s.expiresAt = this.clock() + 30_000;
     return { ok: true };
   }
