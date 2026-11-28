@@ -39,7 +39,7 @@ npm start -- --lan
 1. Open the host page on your computer, using the localhost URL printed in the terminal.
 2. Choose the LAN address reachable by the spare device and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
 3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
-4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen.
+4. Click **Choose screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Choose a display quality preset before pairing and, on supported browsers, keep the receiver screen awake.
 5. Click **Stop sharing** whenever you want to end the stream.
 
 For a same-computer test, use the default loopback-only mode and open the invitation in a second browser tab.
@@ -62,7 +62,7 @@ This experimental adapter uses private CoreGraphics interfaces through [virtuald
 
 ## Use a spare camera or microphone
 
-Choose **Send device camera to computer** or **Send device microphone to computer** before creating an invitation. For Wi-Fi capture the receiving device must trust the host HTTPS certificate. Approve the device, then tap **Start camera** or **Start microphone** on that device. Grant the requested browser permission. Video appears on the host. Use the host player volume control to hear audio. Disconnect on either device to stop capture.
+Choose **Send device camera to computer** or **Send device microphone to computer** before creating an invitation. For Wi-Fi capture the receiving device must trust the host HTTPS certificate. Approve the device, then choose the front or rear camera and tap **Start camera**, or tap **Start microphone** on that device. Grant the requested browser permission. Video appears on the host. Use the host player volume control to hear audio. Disconnect on either device to stop capture.
 
 For a conferencing app, select **Clean camera output** on the host, capture that browser window in OBS, then start OBS Virtual Camera and choose it in your conferencing app. Escape leaves clean output. See the [OBS Virtual Camera guide](https://obsproject.com/kb/virtual-camera-guide). Camera and microphone pairing are separate sessions.
 

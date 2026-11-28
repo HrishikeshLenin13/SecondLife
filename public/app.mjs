@@ -9,6 +9,7 @@ const role = document.body.dataset.role;
 const video = $('video');
 let session = null, peer = null, stream = null, previousStats = null;
 let controls = null, disconnectTimer = null, frameDisplay = null;
+let wakeLock = null, wantAwake = false;
 let generation = 0, pollTimer = null, lastState = null, statsTimer = null;
 
 function status(text, error = false) {
@@ -114,7 +115,39 @@ function setupPeer() {
   return peer;
 }
 
+function releaseWakeLock() {
+  wantAwake = false;
+  void wakeLock?.release().catch(() => {});
+  wakeLock = null;
+  if ($('wake')) {
+    $('wake').setAttribute('aria-pressed', 'false');
+    $('wake').textContent = 'Keep screen awake';
+  }
+}
+
+async function requestWakeLock() {
+  if (!wantAwake || !session || document.visibilityState !== 'visible') return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!wantAwake || !session) { await lock.release(); return; }
+    wakeLock = lock;
+    $('wake').setAttribute('aria-pressed', 'true');
+    $('wake').textContent = 'Allow screen sleep';
+    lock.addEventListener('release', () => {
+      if (wakeLock === lock) {
+        wakeLock = null;
+        $('wake').setAttribute('aria-pressed', 'false');
+        $('wake').textContent = 'Keep screen awake';
+      }
+    }, { once: true });
+  } catch (error) {
+    releaseWakeLock();
+    status('Screen wake lock unavailable: ' + error.message, true);
+  }
+}
+
 function clearMedia() {
+  releaseWakeLock();
   clearTimeout(disconnectTimer);
   frameDisplay?.close(); frameDisplay = null;
   controls?.close(); controls = null;
@@ -144,6 +177,7 @@ async function finish(message, error = false, notify = true) {
     $('create').disabled = false;
     $('address').disabled = false;
     $('capability').disabled = false;
+    $('display-quality').disabled = false;
     $('share').disabled = true;
     show('share'); show('stop', false);
     show('invite-panel', false); show('approval', false); show('end', false);
@@ -151,6 +185,8 @@ async function finish(message, error = false, notify = true) {
     badge('stream-badge', 'STANDBY', false);
   } else {
     show('capture', false);
+    show('camera-options', false);
+    show('wake', false);
     show('join-card'); show('receiver-card', false); show('viewer-code-panel', false); show('leave', false);
     $('join').disabled = false; $('invitation').value = ''; $('invitation').disabled = false; $('fullscreen').disabled = true;
   }
@@ -211,6 +247,7 @@ function startPolling() {
             }
           } else {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
+            show('wake', Boolean(navigator.wakeLock) && ['display', 'display-compat', 'speakers'].includes(current.capability));
             if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
               status('Host approved your device. Waiting for the display.');
               if (current.capability === 'display-compat') {
@@ -224,6 +261,7 @@ function startPolling() {
                 controls = attachChannel(current.capability, channel);
                 status(current.capability === 'files' ? 'Choose a file to offer.' : 'Use the pads or sliders to send MIDI controls.');
               } else {
+              show('camera-options', current.capability === 'camera');
               $('capture').textContent = 'Start ' + current.capability;
               $('capture').disabled = false;
               show('capture');
@@ -261,7 +299,15 @@ function startPolling() {
   void tick();
 }
 
+const presets = {
+  balanced: [1920, 1080, 30],
+  smooth: [1280, 720, 60],
+  sharp: [2560, 1440, 30],
+  economy: [1280, 720, 15],
+};
+
 async function hostInit() {
+  $('capability').addEventListener('change', () => show('display-settings', $('capability').value === 'display'));
   $('studio').addEventListener('click', () => {
     document.body.classList.add('studio'); video.controls = false;
     $('exit-studio').focus();
@@ -278,6 +324,7 @@ async function hostInit() {
     $('create').disabled = true; $('address').disabled = true;
     const capability = $('capability').value;
     $('capability').disabled = true;
+    $('display-quality').disabled = true;
     try {
       const address = new URL($('address').value);
       if (['camera', 'microphone', 'display-compat'].includes(capability) && address.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(address.hostname)) {
@@ -333,7 +380,12 @@ async function hostInit() {
     }
     $('share').disabled = true;
     try {
-      const media = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: current.capability === 'speakers' });
+      const [width, height, fps] = current.capability === 'display-compat'
+        ? [1280, 720, 10] : presets[$('display-quality').value];
+      const media = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: fps, max: fps }, width: { ideal: width }, height: { ideal: height } },
+        audio: current.capability === 'speakers',
+      });
       if (session !== current) { media.getTracks().forEach((track) => track.stop()); return; }
       stream = media;
       if (current.capability === 'speakers' && !media.getAudioTracks().length) {
@@ -407,7 +459,7 @@ async function startDeviceCapture() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open a trusted HTTPS invitation on this device.');
     const media = await navigator.mediaDevices.getUserMedia({
-      video: camera ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } : false,
+      video: camera ? { facingMode: { ideal: $('camera-facing').value }, width: { ideal: 1280 } } : false,
       audio: !camera,
     });
     if (session !== current) { media.getTracks().forEach(track => track.stop()); return; }
@@ -419,6 +471,7 @@ async function startDeviceCapture() {
     if (camera) { video.srcObject = media; video.hidden = false; show('placeholder', false); }
     else $('placeholder').querySelector('strong').textContent = 'Microphone active';
     show('capture', false);
+    show('camera-options', false);
     await setupPeer().publish(media, current.capability);
     status('Sharing your ' + current.capability + '. Disconnect to stop.');
   } catch (error) {
@@ -429,6 +482,13 @@ async function startDeviceCapture() {
 }
 
 function viewerInit() {
+  $('wake').addEventListener('click', () => {
+    if (wantAwake) releaseWakeLock();
+    else { wantAwake = true; void requestWakeLock(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (wantAwake && !wakeLock) void requestWakeLock();
+  });
   $('capture').addEventListener('click', () => void startDeviceCapture());
   $('join-form').addEventListener('submit', (event) => { event.preventDefault(); void viewerJoin($('invitation').value); });
   $('leave').addEventListener('click', () => void finish('Connection cancelled.'));
