@@ -41,9 +41,16 @@ try {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, video.videoWidth >> 1, video.videoHeight >> 1, 1, 1, 0, 0, 1, 1);
-    const rgb = ctx.getImageData(0, 0, 1, 1).data;
-    return rgb[index] > 180 && rgb[(index + 1) % 3] < 80 && rgb[(index + 2) % 3] < 80;
+    // Sample several areas so the captured pointer cannot hide the test color.
+    let matches = 0;
+    for (const x of [0.3, 0.5, 0.7]) {
+      for (const y of [0.3, 0.5, 0.7]) {
+        ctx.drawImage(video, Math.floor(video.videoWidth * x), Math.floor(video.videoHeight * y), 1, 1, 0, 0, 1, 1);
+        const rgb = ctx.getImageData(0, 0, 1, 1).data;
+        if (rgb[index] > 180 && rgb[(index + 1) % 3] < 80 && rgb[(index + 2) % 3] < 80) matches++;
+      }
+    }
+    return matches >= 5;
   }, channel, { timeout: 25000, polling: 150 });
   await waitForColor(0);
   if (monitor) {
@@ -52,12 +59,17 @@ try {
     appWindow = spawn('/usr/bin/python3', ['-c', [
       'import tkinter as tk',
       'window = tk.Tk()',
-      'window.overrideredirect(True)',
+      'window.title("SecondLife native fixture")',
       'window.geometry(f"{window.winfo_screenwidth()}x{window.winfo_screenheight()}+0+0")',
       'window.configure(bg="#00ff00")',
       'window.update()',
       'window.lift()',
       'print("Native window mapped:", window.winfo_viewable(), window.winfo_geometry(), flush=True)',
+      'from PIL import ImageGrab',
+      'def check_desktop():',
+      '    shot = ImageGrab.grab()',
+      '    print("Desktop colors:", [shot.getpixel((shot.width*i//4, shot.height*i//4)) for i in (1,2,3)], flush=True)',
+      'window.after(1500, check_desktop)',
       'window.mainloop()',
     ].join('\n')], { stdio: 'inherit' });
   } else {
