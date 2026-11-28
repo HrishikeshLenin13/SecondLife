@@ -4,14 +4,14 @@
 - Re-pair repeatedly without consuming inactive session slots.
 - A dedicated HTTPS display compatibility mode for browsers that cannot connect using WebRTC.
 - Select a display quality preset, front or rear camera, and whether to keep the paired display awake.
-- On macOS, the extended-monitor launcher now starts the host and the virtual monitor together. Closing the host also releases the monitor.
+- On Apple Silicon macOS, the extended-monitor launcher now starts the host and the virtual monitor together. Closing the host also releases the monitor.
 - Release packaging covers ARM64 and x64 builds for macOS, Windows and Linux.
 
-Chromium integration covers the six primary capabilities, Firefox checks direct WebRTC display playback, and macOS WebKit checks the compatibility display path. Release CI builds and checks the archives before publishing them. Physical devices and unsigned launcher behavior still require field validation.
+Chromium integration covers the six primary capabilities, Firefox checks direct WebRTC display playback, and macOS WebKit checks the compatibility display path. Release CI builds and checks the archives before publishing them. The Intel Mac build supports existing displays; its virtual-monitor helper failed the requested-resolution smoke test and is excluded. Physical devices and unsigned launcher behavior still require field validation.
 
 ## Installation
 
-Extract the ZIP matching your operating system and CPU architecture and launch Start on Wi-Fi. On macOS, Start extended monitor launches the host and the virtual display together.
+Extract the ZIP matching your operating system and CPU architecture and launch Start on Wi-Fi. On Apple Silicon macOS, Start extended monitor launches the host and the virtual display together.
 
 Open the host page, choose a device function and scan the displayed QR code with a device on the same trusted network. Approve the matching code on the host. Camera/microphone and compatibility display over Wi-Fi require a certificate trusted by both devices. See the README for HTTPS setup.
 

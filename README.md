@@ -20,7 +20,7 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 | --- | --- | --- |
 | Display | Share a screen or window to a browser | Chromium and Firefox integration |
 | Compatibility display | Send the latest JPEG frame via the local host | WebKit integration, HTTPS required over Wi-Fi |
-| Extended monitor | Create a native virtual monitor on macOS | Monitor lifecycle CI |
+| Extended monitor | Create a native virtual monitor on Apple Silicon macOS | Monitor lifecycle CI |
 | Camera and microphone | Send a chosen device camera or microphone to the host | Chromium with emulated devices, trusted HTTPS over Wi-Fi |
 | Speaker | Play shared browser tab audio on the receiver | Chromium integration |
 | Control surface | Send MIDI pads, sliders and optional tilt | Chromium message delivery; physical MIDI unverified |
@@ -30,7 +30,7 @@ Physical devices still need field verification. The release ZIPs are unsigned. S
 
 ## Quick start
 
-Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned.
+Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned.
 
 With Node.js and Git installed, you can launch directly from GitHub:
 
@@ -66,7 +66,7 @@ When the regular display mode cannot connect, choose **View display (compatibili
 
 ## Extend a Mac desktop
 
-With the macOS release download, launch **Start extended monitor**. For source development on a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
+With the Apple Silicon macOS release download, launch **Start extended monitor**. The Intel Mac runner produced an unusable 1×1 virtual monitor, so the Intel archive currently supports existing-display sharing only. For source development on a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
 
 ```bash
 npm run display:mac
@@ -115,6 +115,8 @@ npm start -- --lan --tls-cert /path/to/certificate.pem --tls-key /path/to/privat
 ```
 
 Do not share the private key or bypass browser certificate warnings.
+
+For certificate setup and troubleshooting, see [trusted HTTPS](docs/https.md).
 
 See [architecture](docs/architecture.md) and [compatibility testing](docs/testing.md).
 

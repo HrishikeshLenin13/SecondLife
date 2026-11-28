@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as temp:
     else:
         launch_file(app / ('Start on Wi-Fi.command' if HOST == 'Darwin' else 'start-on-wifi.sh'),
                     '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node bin/secondlife.mjs --lan --open\n')
-    if HOST == 'Darwin':
+    if HOST == 'Darwin' and ARCH == 'arm64':
         helper = Path(os.environ['SECOND_LIFE_HELPER'])
         shutil.copy2(helper, app / 'secondlife-display')
         (app / 'secondlife-display').chmod(0o755)
@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory() as temp:
             if mode and HOST != 'Windows':
                 (check / item.filename).chmod(mode & 0o777)
     smoke(check / 'SecondLife', exe)
-    if HOST == 'Darwin':
+    if HOST == 'Darwin' and ARCH == 'arm64':
         smoke(check / 'SecondLife', exe, extend=True)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n')

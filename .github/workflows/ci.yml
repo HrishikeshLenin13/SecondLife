@@ -28,11 +28,7 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: npm run test:browser
   mac-display:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -75,7 +71,7 @@ jobs:
         with:
           node-version: 24
           architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' && runner.arch == 'ARM64'
         uses: actions/download-artifact@v4
         with:
           name: secondlife-display-${{ runner.os }}-${{ runner.arch }}
