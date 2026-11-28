@@ -215,6 +215,7 @@ async function finish(message, error = false, notify = true) {
     $('join').disabled = false; $('invitation').value = ''; $('invitation').disabled = false; $('fullscreen').disabled = true;
   }
   status(message, error);
+  if (role === 'viewer') openViewerInvitation();
   if (notify) await terminateSignal(current);
 }
 
@@ -583,6 +584,17 @@ async function startDeviceCapture() {
   }
 }
 
+function openViewerInvitation() {
+  if (!location.hash) return;
+  if (session) {
+    status('A new invitation is waiting. Disconnect to open it.');
+    return;
+  }
+  $('invitation').value = location.href;
+  history.replaceState(null, '', '/view');
+  status('Invitation ready. Tap Request connection.');
+}
+
 function viewerInit() {
   $('wake').addEventListener('click', () => {
     if (wantAwake) releaseWakeLock();
@@ -603,14 +615,8 @@ function viewerInit() {
       else status('Fullscreen is not available in this browser.');
     } catch { status('Fullscreen is not available in this browser.'); }
   });
-  function openInvitation() {
-    if (!location.hash || session) return;
-    $('invitation').value = location.href;
-    history.replaceState(null, '', '/view');
-    status('Invitation ready. Tap Request connection.');
-  }
-  addEventListener('hashchange', openInvitation);
-  openInvitation();
+  addEventListener('hashchange', openViewerInvitation);
+  openViewerInvitation();
 }
 
 addEventListener('pagehide', () => {

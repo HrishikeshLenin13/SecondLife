@@ -52,7 +52,9 @@ try {
   await host.locator('#create').click();
   async function pairAndChoose() {
     await host.locator('#invite-panel').waitFor();
-    await device.goto(await host.locator('#invite').inputValue());
+    const invitation = await host.locator('#invite').inputValue();
+    await device.goto(invitation);
+    await device.waitForFunction(url => document.querySelector('#invitation').value === url, invitation);
     await device.locator('#join').click();
     await host.locator('#approval').waitFor();
     assert.equal(await host.locator('#code').textContent(), await device.locator('#viewer-code').textContent());
