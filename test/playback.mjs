@@ -14,6 +14,16 @@ try {
   deviceBrowser = await receiverEngine.launch();
   const host = await hostBrowser.newPage();
   const device = await deviceBrowser.newPage();
+  for (const [name, page] of [['host', host], ['receiver', device]]) {
+    page.on('pageerror', error => console.log(name + ': ' + error.message));
+    await page.addInitScript(() => {
+      const Original = window.RTCPeerConnection;
+      window.__testPeers = [];
+      window.RTCPeerConnection = class extends Original {
+        constructor(...args) { super(...args); window.__testPeers.push(this); }
+      };
+    });
+  }
   await host.addInitScript(() => {
     navigator.mediaDevices.getDisplayMedia = async () => {
       const canvas = document.createElement('canvas');
@@ -40,7 +50,26 @@ try {
   await device.waitForFunction(() => {
     const player = document.querySelector('video');
     return player.currentTime > 0 && player.videoWidth === 320;
-  }, undefined, { timeout: 30000 });
+  }, undefined, { timeout: 30000 }).catch(async error => {
+    for (const [name, page] of [['host', host], ['receiver', device]]) {
+      console.log(name, await page.evaluate(async () => {
+        const v = document.querySelector('video');
+        const connections = await Promise.all(window.__testPeers.map(async p => {
+          const stats = await p.getStats();
+          return { connection: p.connectionState, ice: p.iceConnectionState,
+            signaling: p.signalingState, gathering: p.iceGatheringState,
+            reports: [...stats.values()].filter(s => ['inbound-rtp', 'outbound-rtp', 'candidate-pair', 'codec'].includes(s.type)).map(s => ({
+              type: s.type, state: s.state, bytesReceived: s.bytesReceived, bytesSent: s.bytesSent,
+              framesDecoded: s.framesDecoded, framesEncoded: s.framesEncoded, mimeType: s.mimeType
+            }))
+          };
+        }));
+        return { status: [...document.querySelectorAll('[role=status]')].map(el => el.textContent),
+          time: v.currentTime, width: v.videoWidth, paused: v.paused, muted: v.muted, connections };
+      }));
+    }
+    throw error;
+  });
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
   console.log('Paired, decoded video and disconnected with ' + process.env.RECEIVER_BROWSER);

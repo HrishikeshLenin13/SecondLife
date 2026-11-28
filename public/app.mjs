@@ -56,6 +56,9 @@ function setupPeer() {
     role: ['display', 'speakers'].includes(current.capability) ? role : (role === 'host' ? 'viewer' : 'host'),
     send: (message) => control('signal', message, current),
     onStream: (media) => {
+      if (session !== current) return;
+      video.muted = true;
+      video.playsInline = true;
       video.srcObject = media;
       video.hidden = false;
       if (role === 'host' && current.capability === 'camera') show('studio', true);
@@ -64,6 +67,10 @@ function setupPeer() {
       if (current.capability === 'speakers') status('Tab audio connected. Use the player volume control to listen.');
       if (current.capability === 'microphone') status('Microphone connected. Use the player volume control to listen.');
       video.play().catch(() => status('Tap the video play button to view.'));
+      // Some browser engines need a second play request after the first decoded track arrives.
+      video.addEventListener('loadedmetadata', () => {
+        if (session === current && video.paused) video.play().catch(() => status('Tap the video play button to view.'));
+      }, { once: true });
     },
     onConnection: (state) => {
       if (!session || session !== current) return;
