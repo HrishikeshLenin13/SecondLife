@@ -47,18 +47,36 @@ try {
     };
   });
   await host.goto(base + '/host');
-  const compat = receiverName === 'webkit';
+  let compat = receiverName === 'webkit';
   if (compat) await host.locator('#capability').selectOption('display-compat');
   await host.locator('#create').click();
-  await host.locator('#invite-panel').waitFor();
-  await device.goto(await host.locator('#invite').inputValue());
-  await device.locator('#join').click();
-  await host.locator('#approval').waitFor();
-  assert.equal(await host.locator('#code').textContent(), await device.locator('#viewer-code').textContent());
-  await host.locator('#approve').click();
-  await host.locator('#share').click();
+  async function pairAndChoose() {
+    await host.locator('#invite-panel').waitFor();
+    await device.goto(await host.locator('#invite').inputValue());
+    await device.locator('#join').click();
+    await host.locator('#approval').waitFor();
+    assert.equal(await host.locator('#code').textContent(), await device.locator('#viewer-code').textContent());
+    await host.locator('#approve').click();
+    await host.locator('#share').click();
+  }
+  await pairAndChoose();
   await host.getByText('No screen selected. You can try again.').waitFor();
   await host.locator('#share').click();
+  if (hostName === 'firefox') {
+    // A Mac runner may have no usable direct ICE route. Exercise the recovery
+    // offered by the product if the host reports that condition.
+    const outcome = await Promise.race([
+      host.locator('#retry-compat').waitFor({ timeout: 45000 }).then(() => 'retry'),
+      device.waitForFunction(() => document.querySelector('video').currentTime > 0 &&
+        document.querySelector('video').videoWidth === 320, null, { timeout: 45000 }).then(() => 'live'),
+    ]);
+    if (outcome === 'retry') {
+      await host.locator('#retry-compat').click();
+      assert.equal(await host.locator('#capability').inputValue(), 'display-compat');
+      await pairAndChoose();
+      compat = true;
+    }
+  }
   await device.waitForFunction(compat => {
     if (compat) {
       const image = document.querySelector('#frame-image');

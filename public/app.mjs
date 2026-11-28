@@ -97,10 +97,11 @@ function setupPeer() {
       if ($('fullscreen')) $('fullscreen').disabled = false;
       if (current.capability === 'speakers') status('Tab audio connected. Use the player volume control to listen.');
       if (current.capability === 'microphone') status('Microphone connected. Use the player volume control to listen.');
-      video.play().catch(() => status('Tap the video play button to view.'));
+      const promptPlay = () => { if (session === current) status('Tap the video play button to view.'); };
+      video.play().catch(promptPlay);
       // Some browser engines need a second play request after the first decoded track arrives.
       video.addEventListener('loadedmetadata', () => {
-        if (session === current && video.paused) video.play().catch(() => status('Tap the video play button to view.'));
+        if (session === current && video.paused) video.play().catch(promptPlay);
       }, { once: true });
     },
     onConnection: (state) => {
@@ -179,6 +180,8 @@ function clearMedia() {
 }
 async function finish(message, error = false, notify = true) {
   const current = session;
+  const directFailed = role === 'host' && current?.capability === 'display' && stream &&
+    (error || (!notify && peer && peer.pc.connectionState !== 'connected' && !previousStats));
   session = null;
   generation++;
   clearTimeout(pollTimer); pollTimer = null;
@@ -187,6 +190,13 @@ async function finish(message, error = false, notify = true) {
   if (role === 'host') {
     document.body.classList.remove('studio'); show('studio', false);
     video.controls = true;
+    const canRetry = directFailed && addressSupportsSecureCapabilities($('address').value);
+    show('retry-compat', Boolean(canRetry));
+    if (directFailed) {
+      message = canRetry
+        ? 'Direct display sharing ended. Create a compatibility invitation to try again.'
+        : 'Direct display sharing ended. Check both devices are on the same private Wi-Fi. Try the host in Chrome, or use compatibility display with trusted HTTPS.';
+    }
     $('create').disabled = false;
     $('address').disabled = false;
     $('capability').disabled = false;
@@ -377,11 +387,18 @@ function monitorNotice(state) {
 }
 
 async function hostInit() {
+  $('retry-compat').addEventListener('click', () => {
+    $('capability').value = 'display-compat';
+    syncCapabilitySelection();
+    $('create').click();
+  });
   $('capability').addEventListener('change', () => {
+    show('retry-compat', false);
     syncCapabilitySelection();
     status('Ready. Create an invitation for the selected function.');
   });
   $('address').addEventListener('change', () => {
+    show('retry-compat', false);
     syncCapabilitySelection();
     status('Ready. Create an invitation for the selected device.');
   });
@@ -398,6 +415,7 @@ async function hostInit() {
     if (event.key === 'Escape' && document.body.classList.contains('studio')) exitStudio();
   });
   $('create').addEventListener('click', async () => {
+    show('retry-compat', false);
     $('create').disabled = true; $('address').disabled = true;
     const capability = $('capability').value;
     $('capability').disabled = true;

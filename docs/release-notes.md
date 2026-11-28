@@ -2,6 +2,7 @@
 
 - Keep the host and pairing session running if the optional virtual monitor is missing, blocked, or stops. The host page shows when the monitor is ready and when to choose an existing screen.
 - Keep same-computer pairing available when network interfaces cannot be listed.
+- Offer a fresh compatibility invitation after a direct display connection fails on localhost or trusted HTTPS. A receiver must pair again, and the host approves sharing again.
 - Show recovery steps when a browser loses contact with the host.
 - Exercise ordinary HTTP display pairing through a non-loopback receiver address in Chromium. The Apple Silicon package check also creates a display invitation after a missing helper or a terminated helper.
 
