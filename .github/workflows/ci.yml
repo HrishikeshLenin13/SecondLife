@@ -28,7 +28,11 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: npm run test:browser
   mac-display:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -59,17 +63,18 @@ jobs:
           path: ${{ runner.temp }}/helper/
   package:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish beta]')
-    needs: [test, browser, mac-display]
+    needs: [test, browser, mac-display, receiver-engines]
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
       - if: runner.os == 'macOS'
         uses: actions/download-artifact@v4
         with:
@@ -77,6 +82,7 @@ jobs:
           path: helper
       - run: python scripts/package.py
         env:
+          SECOND_LIFE_EXPECTED_ARCH: ${{ runner.arch }}
           SECOND_LIFE_HELPER: ${{ github.workspace }}/helper/secondlife-display
       - uses: actions/upload-artifact@v4
         with:

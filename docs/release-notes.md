@@ -1,5 +1,18 @@
-Pair a spare device by QR code and approve its verification code on the host. Select screen viewing, tab audio, camera, microphone, MIDI controls, or a file transfer. Camera and microphone sharing over Wi-Fi require a trusted HTTPS connection.
+## Changes in beta 2
 
-Extract the ZIP for your operating system and architecture. Run the Wi-Fi launcher inside the extracted directory. The host prints a local address and opens the control page. The macOS archive includes an extended-monitor launcher. Terminal users can run the bundled Node executable with `bin/secondlife.mjs --help` for loopback mode, HTTPS and port settings.
+- Lost signaling responses are retried until the browser acknowledges them.
+- Re-pair repeatedly without consuming inactive session slots.
+- A dedicated HTTPS display compatibility mode for browsers that cannot connect using WebRTC.
+- Select a display quality preset, front or rear camera, and whether to keep the paired display awake.
+- On macOS, the extended-monitor launcher now starts the host and the virtual monitor together. Closing the host also releases the monitor.
+- Release packaging covers ARM64 and x64 builds for macOS, Windows and Linux.
 
-The archives include the host, Node runtime, and license notices. A SHA-256 checksum accompanies each archive. Desktop builds are unsigned beta distributions. Physical device compatibility, latency, OBS output and third-party MIDI device routing still need field validation.
+Chromium integration covers the six primary capabilities, Firefox checks direct WebRTC display playback, and macOS WebKit checks the compatibility display path. Release CI builds and checks the archives before publishing them. Physical devices and unsigned launcher behavior still require field validation.
+
+## Installation
+
+Extract the ZIP matching your operating system and CPU architecture and launch Start on Wi-Fi. On macOS, Start extended monitor launches the host and the virtual display together.
+
+Open the host page, choose a device function and scan the displayed QR code with a device on the same trusted network. Approve the matching code on the host. Camera/microphone and compatibility display over Wi-Fi require a certificate trusted by both devices. See the README for HTTPS setup.
+
+No mandatory account or cloud relay is required. The packages are unsigned beta distributions. The included SHA-256 file lets you check the archive integrity.

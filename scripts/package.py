@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
 HOST = platform.system()
 ARCH = subprocess.check_output(['node', '-p', 'process.arch'], text=True).strip()
+expected = os.environ.get('SECOND_LIFE_EXPECTED_ARCH')
+if expected and ARCH != expected.lower():
+    raise RuntimeError(f'Expected a {expected} runtime, found {ARCH}')
 DIST = ROOT / 'dist'
 DIST.mkdir(exist_ok=True)
 
@@ -23,11 +26,15 @@ def launch_file(path, content):
     path.write_text(content, encoding='utf-8')
     path.chmod(0o755)
 
-def smoke(folder, exe):
+def smoke(folder, exe, extend=False):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
-    process = subprocess.Popen([str(folder / exe), 'bin/secondlife.mjs', '--port', str(port)], cwd=folder)
+    command = [str(folder / exe), 'bin/secondlife.mjs', '--port', str(port)]
+    if extend:
+        command.extend(['--extend', '--display-width', '1280', '--display-height', '720'])
+    log = tempfile.TemporaryFile()
+    process = subprocess.Popen(command, cwd=folder, stdout=log, stderr=subprocess.STDOUT)
     try:
         for attempt in range(100):
             if process.poll() is not None:
@@ -35,13 +42,29 @@ def smoke(folder, exe):
             try:
                 with urllib.request.urlopen(f'http://127.0.0.1:{port}/host', timeout=2) as response:
                     assert b'Pair a device' in response.read()
+                if extend:
+                    log.seek(0)
+                    if b' is active (' not in log.read():
+                        time.sleep(0.2)
+                        continue
                 return
             except OSError:
                 time.sleep(0.1)
         raise RuntimeError('Packaged server did not start')
     finally:
         process.terminate()
-        process.wait(timeout=10)
+        try:
+            process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise RuntimeError('Packaged server did not terminate gracefully')
+        finally:
+            log.seek(0)
+            print(log.read().decode('utf-8', errors='replace'))
+            log.close()
+        if extend and process.returncode != 0:
+            raise RuntimeError('Integrated monitor did not shut down cleanly')
 
 with tempfile.TemporaryDirectory() as temp:
     base = Path(temp)
@@ -85,6 +108,8 @@ with tempfile.TemporaryDirectory() as temp:
             if mode and HOST != 'Windows':
                 (check / item.filename).chmod(mode & 0o777)
     smoke(check / 'SecondLife', exe)
+    if HOST == 'Darwin':
+        smoke(check / 'SecondLife', exe, extend=True)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n')
     print(archive.name, digest)
