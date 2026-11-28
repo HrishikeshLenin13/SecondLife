@@ -105,13 +105,19 @@ jobs:
           version=$(node -p "require('./package.json').version")
           gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SecondLife $version" --notes-file docs/release-notes.md dist/*.zip dist/*.sha256
   receiver-engines:
+    name: Display from ${{ matrix.host }} to ${{ matrix.receiver }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - browser: firefox
+          - host: chromium
+            receiver: firefox
             os: ubuntu-latest
-          - browser: webkit
+          - host: chromium
+            receiver: webkit
+            os: macos-latest
+          - host: firefox
+            receiver: chromium
             os: macos-latest
     runs-on: ${{ matrix.os }}
     steps:
@@ -120,7 +126,8 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-save --package-lock=false playwright@1.62.1
-      - run: npx playwright install --with-deps chromium ${{ matrix.browser }}
+      - run: npx playwright install --with-deps ${{ matrix.host }} ${{ matrix.receiver }}
       - run: node test/playback.mjs
         env:
-          RECEIVER_BROWSER: ${{ matrix.browser }}
+          HOST_BROWSER: ${{ matrix.host }}
+          RECEIVER_BROWSER: ${{ matrix.receiver }}

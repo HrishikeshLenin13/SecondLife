@@ -3,15 +3,18 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/index.mjs';
 const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright');
-const receiverEngine = { firefox, webkit }[process.env.RECEIVER_BROWSER];
-if (!receiverEngine) throw new Error('Set RECEIVER_BROWSER to firefox or webkit.');
+const engines = { chromium, firefox, webkit };
+const hostName = process.env.HOST_BROWSER || 'chromium';
+const receiverName = process.env.RECEIVER_BROWSER;
+if (!engines[hostName] || !engines[receiverName]) throw new Error('Select a supported host and receiver browser.');
+const launch = name => engines[name].launch(name === 'chromium' ? { channel: 'chromium' } : {});
 const server = createApp({ addresses: [] });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 let hostBrowser, deviceBrowser;
 try {
-  hostBrowser = await chromium.launch({ channel: 'chromium' });
-  deviceBrowser = await receiverEngine.launch();
+  hostBrowser = await launch(hostName);
+  deviceBrowser = await launch(receiverName);
   const host = await hostBrowser.newPage();
   const device = await deviceBrowser.newPage();
   for (const [name, page] of [['host', host], ['receiver', device]]) {
@@ -25,7 +28,12 @@ try {
     });
   }
   await host.addInitScript(() => {
+    let firstAttempt = true;
     navigator.mediaDevices.getDisplayMedia = async () => {
+      if (firstAttempt) {
+        firstAttempt = false;
+        throw new DOMException('User cancelled', 'NotAllowedError');
+      }
       const canvas = document.createElement('canvas');
       canvas.width = 320; canvas.height = 240;
       const ctx = canvas.getContext('2d');
@@ -39,7 +47,7 @@ try {
     };
   });
   await host.goto(base + '/host');
-  const compat = process.env.RECEIVER_BROWSER === 'webkit';
+  const compat = receiverName === 'webkit';
   if (compat) await host.locator('#capability').selectOption('display-compat');
   await host.locator('#create').click();
   await host.locator('#invite-panel').waitFor();
@@ -48,6 +56,8 @@ try {
   await host.locator('#approval').waitFor();
   assert.equal(await host.locator('#code').textContent(), await device.locator('#viewer-code').textContent());
   await host.locator('#approve').click();
+  await host.locator('#share').click();
+  await host.getByText('No screen selected. You can try again.').waitFor();
   await host.locator('#share').click();
   await device.waitForFunction(compat => {
     if (compat) {
@@ -78,7 +88,7 @@ try {
   });
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
-  console.log('Paired, received display and disconnected with ' + process.env.RECEIVER_BROWSER + (compat ? ' (JPEG compatibility mode)' : ' (WebRTC)'));
+  console.log('Paired, retried capture, received display and disconnected: ' + hostName + ' to ' + receiverName + (compat ? ' (JPEG compatibility mode)' : ' (WebRTC)'));
 } finally {
   await deviceBrowser?.close();
   await hostBrowser?.close();
