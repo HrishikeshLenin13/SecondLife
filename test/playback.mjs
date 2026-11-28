@@ -8,7 +8,8 @@ const hostName = process.env.HOST_BROWSER || 'chromium';
 const receiverName = process.env.RECEIVER_BROWSER;
 if (!engines[hostName] || !engines[receiverName]) throw new Error('Select a supported host and receiver browser.');
 const launch = name => engines[name].launch(name === 'chromium' ? { channel: 'chromium' } : {});
-const server = createApp({ addresses: [] });
+let settingsRequests = 0;
+const server = createApp({ addresses: [], openRecordingSettings: async () => { settingsRequests++; } });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
 let hostBrowser, deviceBrowser;
@@ -61,6 +62,12 @@ try {
   await pairAndChoose();
   for (const reason of ['Sharing was cancelled or permission was denied', 'could not read the selected screen', 'reported no capture sources', 'Bring this host tab to the front']) {
     await host.getByText(reason, { exact: false }).waitFor();
+    if (reason === 'reported no capture sources') {
+      assert.equal(settingsRequests, 0);
+      await host.locator('#recording-settings').click();
+      await host.getByText('Check the browser running this host', { exact: false }).waitFor();
+      assert.equal(settingsRequests, 1);
+    }
     await host.locator('#share').click();
   }
   if (hostName === 'firefox') {

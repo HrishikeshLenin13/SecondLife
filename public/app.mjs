@@ -10,6 +10,7 @@ const video = $('video');
 let session = null, peer = null, stream = null, previousStats = null;
 let controls = null, disconnectTimer = null, frameDisplay = null;
 let wakeLock = null, wantAwake = false;
+let canOpenRecordingSettings = false;
 let generation = 0, pollTimer = null, lastState = null, statsTimer = null;
 
 function status(text, error = false) {
@@ -64,6 +65,7 @@ function createFrameDisplay(current) {
     onFrame: (width, height) => {
       if (session !== current) return;
       const id = role === 'host' ? 'stream-badge' : 'receiver-state';
+      if (role === 'viewer' && !$('placeholder').hidden) status('Receiving the shared display.');
       badge(id, 'LIVE', true);
       show('placeholder', false);
       $('quality').textContent = width ? width + ' × ' + height + ' · Compatibility' : 'Compatibility display';
@@ -173,6 +175,10 @@ function clearMedia() {
   video.srcObject = null;
   video.hidden = true;
   show('placeholder');
+  if (role === 'viewer') {
+    $('placeholder').querySelector('strong').textContent = 'Waiting for the host';
+    $('placeholder').querySelector('span').textContent = 'Choose a source on your host computer.';
+  }
   previousStats = null;
   clearInterval(statsTimer);
   statsTimer = null;
@@ -276,7 +282,12 @@ function startPolling() {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
             show('wake', Boolean(navigator.wakeLock) && ['display', 'display-compat', 'speakers'].includes(current.capability));
             if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
-              status('Host approved your device. Waiting for the display.');
+              const audioOnly = current.capability === 'speakers';
+              $('placeholder').querySelector('strong').textContent = audioOnly ? 'Waiting for tab audio' : 'Waiting for screen sharing';
+              $('placeholder').querySelector('span').textContent = audioOnly
+                ? 'This session plays sound only. For video, choose View a computer display on the host and pair again.'
+                : 'Keep this page open. On the host computer, select a screen and confirm Share.';
+              status(audioOnly ? 'Paired for tab audio.' : 'Paired. Waiting for the host to share a screen.');
               if (current.capability === 'display-compat') {
                 frameDisplay = createFrameDisplay(current);
                 frameDisplay.startReceiver();
@@ -398,13 +409,31 @@ function captureFeedback(error) {
     AbortError: 'Capture was interrupted. Choose a screen again when you are ready.',
     NotSupportedError: 'This browser cannot capture a display here. Open the host in a desktop browser that supports screen sharing.',
   };
+  const audioOnly = session?.capability === 'speakers';
+  if (audioOnly && error.name === 'NotFoundError') {
+    reasons.NotFoundError = 'No tab audio source was available. In desktop Chrome, open a tab playing sound and select it in the picker. To mirror the desktop, end this session and choose View a computer display.';
+  }
   $('capture-reason').textContent = reasons[error.name] || 'The browser could not start capture (' + (error.name || 'unknown error') + '). Try another window.';
   $('capture-help').open = false;
-  show('capture-help', /Mac/i.test(navigator.platform) && ['NotAllowedError', 'NotReadableError', 'NotFoundError'].includes(error.name));
+  const permissionHelp = !audioOnly && ['NotAllowedError', 'NotReadableError', 'NotFoundError'].includes(error.name);
+  show('capture-help', permissionHelp && (canOpenRecordingSettings || /Mac/i.test(navigator.platform)));
+  show('recording-settings', permissionHelp && canOpenRecordingSettings);
+  $('settings-result').textContent = '';
   show('capture-feedback');
 }
 
 async function hostInit() {
+  $('recording-settings').addEventListener('click', async () => {
+    const button = $('recording-settings');
+    button.disabled = true;
+    try {
+      await api('/api/host/recording-settings', { body: {} });
+      $('settings-result').textContent = 'Check the browser running this host in System Settings, then return here to share. If macOS asks you to quit the browser, reopen it and pair again.';
+    } catch (error) {
+      $('capture-help').open = true;
+      $('settings-result').textContent = error.message;
+    } finally { button.disabled = false; }
+  });
   $('retry-compat').addEventListener('click', () => {
     $('capability').value = 'display-compat';
     syncCapabilitySelection();
@@ -560,6 +589,7 @@ async function hostInit() {
   $('end').addEventListener('click', () => void finish('Session ended.'));
   try {
     const info = await api('/api/host/info');
+    canOpenRecordingSettings = Boolean(info.recordingSettings);
     monitorNotice(info.nativeDisplay);
     const addresses = [...new Set([...info.addresses, location.origin])];
     $('address').replaceChildren(...addresses.map(value => new Option(

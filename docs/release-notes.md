@@ -1,3 +1,8 @@
+## Changes in beta 8
+
+- Open the screen recording settings pane from the Mac host after a display capture error. The user grants permission in System Settings.
+- Show the paired phone whether it is waiting for screen sharing or tab audio. Audio-only capture errors explain how to start a display session.
+
 ## Changes in beta 7
 
 - The main display button requests an entire monitor. Select a display thumbnail in the browser picker to mirror tab changes and app switches.

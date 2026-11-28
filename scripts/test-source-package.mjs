@@ -19,6 +19,14 @@ try {
   });
   assert.equal(response.status, 201);
   assert.ok((await response.json()).invite);
+  if (process.platform === 'darwin' && process.env.GITHUB_ACTIONS === 'true') {
+    const settings = await fetch(origin + '/api/host/recording-settings', {
+      method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(6000),
+    });
+    assert.equal(settings.status, 200);
+    assert.ok((await settings.json()).requested);
+    console.log('macOS accepted the screen recording settings request from the packaged CLI.');
+  }
 } finally {
   cli.kill('SIGTERM');
   const [code] = await done;

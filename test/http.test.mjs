@@ -84,3 +84,21 @@ test('compatibility display carries only the latest approved JPEG and clears it 
   await req(prefix + '/close', v.viewerToken, {});
   assert.equal((await req(prefix + '/frame', v.viewerToken)).status, 409);
 });
+
+test('only a local same-origin POST can request the fixed settings action', async t => {
+  let calls = 0;
+  const server = createApp({ addresses: ['192.0.2.1'], openRecordingSettings: async () => { calls++; } });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const port = server.address().port;
+  const origin = 'http://127.0.0.1:' + port;
+  const target = origin + '/api/host/recording-settings';
+  const post = headers => fetch(target, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{}' });
+  assert.equal((await fetch(target)).status, 404);
+  assert.equal((await post({})).status, 403);
+  assert.equal((await post({ origin: 'https://elsewhere.invalid' })).status, 403);
+  assert.equal((await post({ host: '192.0.2.1:' + port, origin: 'http://192.0.2.1:' + port })).status, 403);
+  assert.equal(calls, 0);
+  assert.equal((await post({ origin })).status, 200);
+  assert.equal(calls, 1);
+});

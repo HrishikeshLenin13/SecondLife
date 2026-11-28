@@ -2,10 +2,10 @@ import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
 import { createInterface } from 'node:readline';
 import { readFile } from 'node:fs/promises';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, release } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import { parseArgs } from 'node:util';
+import { spawn, execFile } from 'node:child_process';
+import { parseArgs, promisify } from 'node:util';
 import { Broker, BrokerError } from './broker.mjs';
 
 const publicDir = new URL('../public/', import.meta.url);
@@ -70,7 +70,13 @@ function hostAllowed(value, port, addresses, secure) {
     value === name + ':' + port || ((secure ? port === 443 : port === 80) && value === name));
 }
 
-export function createApp({ broker = new Broker(), addresses = localAddresses(), tls = null, nativeDisplay = null } = {}) {
+async function openMacRecordingSettings() {
+  const pane = Number.parseInt(release(), 10) >= 22
+    ? 'com.apple.settings.PrivacySecurity.extension' : 'com.apple.preference.security';
+  await promisify(execFile)('/usr/bin/open', ['x-apple.systempreferences:' + pane + '?Privacy_ScreenCapture'], { timeout: 4000 });
+}
+
+export function createApp({ broker = new Broker(), addresses = localAddresses(), tls = null, nativeDisplay = null, openRecordingSettings = null } = {}) {
   const secure = Boolean(tls);
   const protocol = secure ? 'https' : 'http';
   const handler = async (req, res) => {
@@ -109,7 +115,15 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         throw new BrokerError(403, 'Same-origin request required.');
       }
       if (pathname === '/api/host/info' && req.method === 'GET' && onHost) {
-        return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure, ...(nativeDisplay && { nativeDisplay: nativeDisplay.state }) });
+        return json(res, 200, { addresses: addresses.map((a) => protocol + '://' + a + ':' + port), lan: req.socket.server.address().address !== '127.0.0.1', secure, ...(openRecordingSettings && { recordingSettings: true }), ...(nativeDisplay && { nativeDisplay: nativeDisplay.state }) });
+      }
+      if (pathname === '/api/host/recording-settings' && req.method === 'POST') {
+        if (!onHost) throw new BrokerError(403, 'Open settings on the host computer.');
+        if (!openRecordingSettings) throw new BrokerError(404, 'The settings shortcut is unavailable.');
+        await body(req);
+        try { await openRecordingSettings(); }
+        catch { throw new BrokerError(503, 'Open System Settings manually using the instructions below.'); }
+        return json(res, 200, { requested: true });
       }
       if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
         const data = await body(req);
@@ -203,7 +217,9 @@ export async function main() {
     }
   }
   const addresses = values.lan ? localAddresses() : [];
-  const server = createApp({ addresses, tls, nativeDisplay });
+  const server = createApp({ addresses, tls, nativeDisplay,
+    openRecordingSettings: process.platform === 'darwin' ? openMacRecordingSettings : null,
+  });
   server.once('error', err => {
     console.error(err.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. Choose a different --port.' : err.message);
     process.exitCode = 1;

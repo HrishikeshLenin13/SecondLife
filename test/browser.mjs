@@ -28,6 +28,10 @@ try {
   await host.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
       value: async options => {
+        if (options.audio && window.failNextAudioCapture) {
+          window.failNextAudioCapture = false;
+          throw new DOMException('No available tab', 'NotFoundError');
+        }
         const canvas = document.createElement('canvas');
         canvas.width = 640;
         canvas.height = 360;
@@ -161,6 +165,10 @@ try {
   await viewer.goto(await invitation.inputValue());
   await viewer.locator('#join').click();
   await host.locator('#approve').click();
+  await viewer.getByText('This session plays sound only.', { exact: false }).waitFor();
+  await host.evaluate(() => { window.failNextAudioCapture = true; });
+  await host.locator('#share').click();
+  await host.getByText('No tab audio source was available.', { exact: false }).waitFor();
   await host.locator('#share').click();
   await viewer.waitForFunction(() => {
     const player = document.querySelector('video');
