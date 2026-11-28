@@ -14,7 +14,7 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 
 ## Quick start
 
-Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On macOS the separate **Start extended monitor** launcher adds a display. The beta archives are unsigned.
+Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned.
 
 With Node.js and Git installed, you can launch directly from GitHub:
 
@@ -50,7 +50,7 @@ When the regular display mode cannot connect, choose **View display (compatibili
 
 ## Extend a Mac desktop
 
-On a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
+With the macOS release download, launch **Start extended monitor**. For source development on a Mac with Go 1.27.1 or later, start the host normally and open a second terminal in the repository.
 
 ```bash
 npm run display:mac

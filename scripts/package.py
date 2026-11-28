@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as temp:
         (app / 'secondlife-display').chmod(0o755)
         shutil.copytree(helper.parent / 'licenses', notices / 'display')
         launch_file(app / 'Start extended monitor.command',
-                    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./secondlife-display\n')
+                    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node bin/secondlife.mjs --lan --open --extend\n')
     label = {'Windows': 'windows', 'Linux': 'linux', 'Darwin': 'macos'}[HOST]
     archive = DIST / f'SecondLife-{VERSION}-{label}-{ARCH}.zip'
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:

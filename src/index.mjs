@@ -1,6 +1,6 @@
 import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -159,6 +159,9 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
 export async function main() {
   const { values } = parseArgs({ options: {
     open: { type: 'boolean', default: false },
+    extend: { type: 'boolean', default: false },
+    'display-width': { type: 'string', default: '1920' },
+    'display-height': { type: 'string', default: '1080' },
     lan: { type: 'boolean', default: false },
     port: { type: 'string', default: '4821' },
     'tls-cert': { type: 'string' },
@@ -166,7 +169,7 @@ export async function main() {
     help: { type: 'boolean', short: 'h' },
   }});
   if (values.help) {
-    console.log('Usage: npm start -- [--open] [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE]');
+    console.log('Usage: npm start -- [--open] [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE] [--extend --display-width 1920 --display-height 1080]');
     return;
   }
   const port = Number(values.port);
@@ -175,17 +178,56 @@ export async function main() {
   const tls = values['tls-cert'] ? {
     cert: await readFile(values['tls-cert']), key: await readFile(values['tls-key']),
   } : null;
+  let helperPath = null;
+  const width = Number(values['display-width']);
+  const height = Number(values['display-height']);
+  if (values.extend) {
+    if (process.platform !== 'darwin') throw new Error('The integrated virtual monitor is available in the macOS download.');
+    if (!Number.isInteger(width) || width < 640 || width > 4096 ||
+        !Number.isInteger(height) || height < 360 || height > 4096) {
+      throw new Error('Display dimensions must be integers in the supported range (640–4096 × 360–4096).');
+    }
+    helperPath = fileURLToPath(new URL('../secondlife-display', import.meta.url));
+    try { await access(helperPath); } catch { throw new Error('Virtual monitor helper missing. Use the macOS release ZIP, or run npm run display:mac in a source checkout.'); }
+  }
   const addresses = values.lan ? localAddresses() : [];
   const server = createApp({ addresses, tls });
   server.once('error', err => {
     console.error(err.code === 'EADDRINUSE' ? 'Port ' + port + ' is in use. Choose a different --port.' : err.message);
     process.exitCode = 1;
   });
+  let display = null;
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    if (display && !display.killed) display.kill('SIGTERM');
+    server.close();
+    server.closeAllConnections?.();
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  process.once('exit', () => { if (display && !display.killed) display.kill('SIGTERM'); });
   server.listen(port, values.lan ? '0.0.0.0' : '127.0.0.1', () => {
     const protocol = tls ? 'https' : 'http';
     console.log('\n  SecondLife  •  Local hardware sharing');
     const url = protocol + '://localhost:' + port + '/host';
     console.log('  Host: ' + url);
+    if (helperPath) {
+      display = spawn(helperPath, ['-width', String(width), '-height', String(height)], { stdio: 'inherit' });
+      display.on('error', error => {
+        console.error('Could not start virtual monitor:', error.message);
+        process.exitCode = 1; shutdown();
+      });
+      display.on('exit', code => {
+        display = null;
+        if (!stopping) {
+          console.error('Virtual monitor stopped. Restart SecondLife to create another monitor.');
+          if (code) process.exitCode = 1;
+          shutdown();
+        }
+      });
+    }
     if (values.open) {
       const opener = { darwin: 'open', win32: 'explorer.exe', linux: 'xdg-open' }[process.platform];
       if (opener) {
