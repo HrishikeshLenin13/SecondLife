@@ -219,6 +219,7 @@ export class DeskBoard {
   }
 
   addNote(owner, id, text) {
+    if (this.notes.some(note => note.owner === owner && note.id === id)) return;
     const note = document.createElement('li');
     const label = document.createElement('small');
     label.textContent = owner === this.role ? 'You' : 'Paired device';
