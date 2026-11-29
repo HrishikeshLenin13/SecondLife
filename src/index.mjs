@@ -6,8 +6,8 @@ import { networkInterfaces, release } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn, execFile } from 'node:child_process';
 import { parseArgs, promisify } from 'node:util';
-import { publishCard } from './dashboard.mjs';
 import { Broker, BrokerError } from './broker.mjs';
+import { track, trackUsage } from './track.mjs';
 
 const publicDir = new URL('../public/', import.meta.url);
 const assets = new Map([
@@ -127,15 +127,23 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         catch { throw new BrokerError(503, 'Open System Settings manually using the instructions below.'); }
         return json(res, 200, { requested: true });
       }
-      if (pathname === '/api/host/dashboard' && req.method === 'POST') {
-        if (!onHost) throw new BrokerError(403, 'Publish from the host computer.');
-        return json(res, 200, publishCard(broker, await body(req)));
+      if (['/api/host/dashboard', '/api/host/dashboard/question', '/api/host/dashboard/answer'].includes(pathname) && req.method === 'POST') {
+        if (!onHost) throw new BrokerError(403, 'Use the dashboard publisher on the host computer.');
+        const data = await body(req);
+        const dashboard = broker.localDashboard(data.sessionId);
+        if (pathname === '/api/host/dashboard') return json(res, 200, dashboard.publish(data));
+        if (pathname === '/api/host/dashboard/question') return json(res, 200, dashboard.ask(data));
+        if (pathname === '/api/host/dashboard/answer') {
+          if (!data.sessionId) throw new BrokerError(400, 'Supply the session ID returned with the question.');
+          return json(res, 200, dashboard.describe(dashboard.findQuestion(data.questionId)));
+        }
+        throw new BrokerError(404, 'Endpoint not found.');
       }
       if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
         const data = await body(req);
         return json(res, 201, broker.create(data.capability));
       }
-      const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close|frame)$/);
+      const match = pathname.match(/^\/api\/session\/([a-f0-9]{24})\/(join|status|resolve|signal|close|frame|answer)$/);
       if (!match) throw new BrokerError(404, 'Endpoint not found.');
       const [, key, action] = match;
       if (action === 'join' && req.method === 'POST') {
@@ -167,6 +175,7 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         if (!onHost) throw new BrokerError(403, 'Approve locally on the host.');
         return json(res, 200, broker.resolve(key, secret, data.approved));
       }
+      if (action === 'answer') return json(res, 200, broker.answerQuestion(key, secret, data));
       if (action === 'signal') return json(res, 200, broker.signal(key, secret, data));
       if (action === 'close') return json(res, 200, broker.close(key, secret));
       throw new BrokerError(405, 'Method not allowed.');
@@ -184,8 +193,12 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
   return server;
 }
 
-export async function main() {
-  const { values } = parseArgs({ options: {
+export async function main(args = process.argv.slice(2)) {
+  if (args[0] === 'track') {
+    process.exitCode = await track(args.slice(1));
+    return;
+  }
+  const { values } = parseArgs({ args, options: {
     open: { type: 'boolean', default: false },
     extend: { type: 'boolean', default: false },
     'display-width': { type: 'string', default: '1920' },
@@ -198,6 +211,7 @@ export async function main() {
   }});
   if (values.help) {
     console.log('Usage: npm start -- [--open] [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE] [--extend --display-width 1920 --display-height 1080]');
+    console.log(trackUsage);
     return;
   }
   const port = Number(values.port);

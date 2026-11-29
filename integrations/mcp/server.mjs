@@ -1,37 +1,46 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { dashboardClient } from '../../src/dashboard-client.mjs';
 
-const origin = new URL(process.env.SECONDLIFE_ORIGIN || 'http://127.0.0.1:4821');
-if (!['127.0.0.1', 'localhost'].includes(origin.hostname) || !['http:', 'https:'].includes(origin.protocol) ||
-    origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
-  throw new Error('SECONDLIFE_ORIGIN must be a local SecondLife host origin.');
+const dashboard = dashboardClient();
+const server = new McpServer({ name: 'secondlife-dashboard', version: '1.1.0' });
+const sessionId = z.string().regex(/^[a-f0-9]{24}$/);
+const destination = sessionId.optional().describe('ID shown on the host. Required when multiple dashboards are approved.');
+const key = z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/);
+function result(handler) {
+  return async (input, context) => {
+    try { return { content: [{ type: 'text', text: JSON.stringify(await handler(input, context)) }] }; }
+    catch (error) { return { isError: true, content: [{ type: 'text', text: error.message }] }; }
+  };
 }
-
-const server = new McpServer({ name: 'secondlife-dashboard', version: '1.0.0' });
 server.registerTool('publish_task', {
-  description: 'Show a task update on an approved SecondLife dashboard. Reusing the same title updates its card. Updates appear on the paired screen.',
+  description: 'Post progress to a paired dashboard. Reuse a taskId across updates to the same job. Without an ID, the title identifies the card.',
   inputSchema: {
-    title: z.string().trim().min(1).max(80),
-    state: z.enum(['running', 'done', 'blocked']),
-    detail: z.string().max(320).optional(),
+    sessionId: destination, taskId: key.optional(), title: z.string().trim().min(1).max(80),
+    state: z.enum(['running', 'done', 'blocked']), detail: z.string().max(320).optional(),
     percent: z.number().int().min(0).max(100).optional(),
-    sessionId: z.string().regex(/^[a-f0-9]{24}$/).optional().describe('Session ID shown on the host. Required if multiple dashboards are approved.'),
   },
-}, async (card) => {
-  try {
-    const response = await fetch(new URL('/api/host/dashboard', origin), {
-      method: 'POST',
-      headers: { Origin: origin.origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify(card),
-      redirect: 'error',
-      signal: AbortSignal.timeout(4000),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Dashboard unavailable.');
-    return { content: [{ type: 'text', text: 'Posted ' + result.title + ' (' + result.state + ').' }] };
-  } catch (error) {
-    return { isError: true, content: [{ type: 'text', text: error.message + ' Check that your local SecondLife host is running.' }] };
+}, result(card => dashboard.publish(card)));
+
+server.registerTool('ask_on_device', {
+  description: 'Show a question with two to four choices on an approved phone. Returns immediately. Pass the returned sessionId and questionId to get_device_answer. Reuse a requestId when retrying the same question.',
+  inputSchema: { sessionId: destination, requestId: key.optional(), question: z.string().trim().min(1).max(240),
+    choices: z.array(z.string().trim().min(1).max(80)).min(2).max(4) },
+}, result(input => dashboard.ask(input)));
+
+server.registerTool('get_device_answer', {
+  description: 'Read the human selection. Status is pending, answered, or expired. A pending or expired question supplies no decision.',
+  inputSchema: { sessionId, questionId: z.string().uuid(), waitSeconds: z.number().int().min(0).max(15).optional() },
+}, result(async ({ sessionId, questionId, waitSeconds = 0 }, { signal }) => {
+  const deadline = performance.now() + waitSeconds * 1000;
+  let answer = await dashboard.readAnswer({ sessionId, questionId });
+  while (answer.status === 'pending' && performance.now() < deadline) {
+    await delay(Math.min(700, deadline - performance.now()), undefined, { signal });
+    answer = await dashboard.readAnswer({ sessionId, questionId });
   }
-});
+  return answer;
+}));
+
 await server.connect(new StdioServerTransport());

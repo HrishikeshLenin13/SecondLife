@@ -1,14 +1,14 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { Dashboard } from './dashboard.mjs';
+import { BrokerError } from './broker-error.mjs';
+export { BrokerError };
+
 const token = () => randomBytes(24).toString('base64url');
 const id = () => randomBytes(12).toString('hex');
 const equal = (a, b) => typeof a === 'string' && typeof b === 'string' &&
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
-export class BrokerError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
 
 export class Broker {
   constructor({ clock = Date.now, pairingMs = 600_000, activeMs = 7_200_000 } = {}) {
@@ -82,7 +82,7 @@ export class Broker {
       state: s.state, role, code: s.state === 'pending' ? s.code : null,
       expiresAt: s.expiresAt, messages: s.messages[role].map(entry => entry.message),
       cursor: s.sent[role],
-      ...(s.capability === 'dashboard' && s.state === 'approved' && { cards: s.cards ?? [] }),
+      ...s.dashboard?.snapshot(),
     };
   }
 
@@ -92,9 +92,30 @@ export class Broker {
     if (s.state !== 'pending') throw new BrokerError(409, 'No pending receiver.');
     if (typeof approved !== 'boolean') throw new BrokerError(400, 'Boolean decision required.');
     s.state = approved ? 'approved' : 'declined';
+    if (approved && s.capability === 'dashboard') s.dashboard = new Dashboard(s.id, this.clock);
     s.code = null;
     s.expiresAt = this.clock() + (approved ? this.activeMs : 30_000);
     return { state: s.state };
+  }
+
+  localDashboard(sessionId) {
+    this.sweep();
+    if (sessionId !== undefined) {
+      const dashboard = this.sessions.get(sessionId)?.dashboard;
+      if (!dashboard) throw new BrokerError(409, 'The selected task dashboard is unavailable.');
+      return dashboard;
+    }
+    const active = [...this.sessions.values()].filter(s => s.dashboard);
+    if (active.length === 0) throw new BrokerError(409, 'Pair and approve a task dashboard first.');
+    if (active.length > 1) throw new BrokerError(409, 'Choose a session ID from the host dashboard.');
+    return active[0].dashboard;
+  }
+
+  answerQuestion(key, secret, data) {
+    const session = this.get(key);
+    if (this.role(session, secret) !== 'viewer') throw new BrokerError(403, 'Reply from the paired device.');
+    if (!session.dashboard) throw new BrokerError(409, 'An approved task dashboard is required.');
+    return session.dashboard.answer(data);
   }
 
   signal(key, secret, message) {
@@ -142,7 +163,7 @@ export class Broker {
     s.code = null;
     s.messages = { host: [], viewer: [] };
     s.frame = null;
-    delete s.cards;
+    delete s.dashboard;
     s.expiresAt = this.clock() + 30_000;
     return { ok: true };
   }
