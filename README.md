@@ -33,7 +33,7 @@ Physical devices still need field verification. The release ZIPs are unsigned. S
 If Node.js 20 or newer and npm are already installed, start Wi-Fi sharing from Terminal with the source-only release. It uses your existing Node installation and opens the host page. Leave Terminal open during sharing.
 
 ```sh
-npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.8/secondlife-0.2.0-beta.8.tgz -- secondlife --lan --open
+npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.9/secondlife-0.2.0-beta.9.tgz -- secondlife --lan --open
 ```
 
 After pairing, click **Share entire screen**, select **Entire Screen** in the browser picker, click the display thumbnail and confirm **Share**. The receiver follows visible changes on that display, including switching tabs or apps. In Chrome, **Choose browser tab** shares a single webpage. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.
@@ -63,7 +63,7 @@ npm start -- --lan
 1. Open the host page on your computer, using the localhost URL printed in the terminal.
 2. Choose Another device on Wi-Fi, keep View a computer display selected, and create a one-time invitation. Scan the QR code with your spare device or copy its link through a channel you trust.
 3. Open the link and request a connection. Check that both devices display the same six-digit code, then approve on the host.
-4. Click **Share entire screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Choose a display quality preset before pairing and, on supported browsers, keep the receiver screen awake.
+4. Click **Share entire screen** on the host and select a window, browser tab, or monitor in the browser's display picker. The receiver can enter fullscreen. Balanced starts at up to 720p and 30 fps. You can change quality while sharing. Use **Refresh video** on the receiver to restart direct display playback with the current pairing. On supported browsers, you can also keep the receiver screen awake.
 5. Click **Stop sharing** whenever you want to end the stream.
 
 For a same-computer test, choose This computer (test), create an invitation, and click Open receiver in another tab.

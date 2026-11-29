@@ -8,6 +8,8 @@ export class DisplayPeer {
     this.pendingIce = [];
     this.outbound = Promise.resolve();
     this.closed = false;
+    this.lastRefresh = -Infinity;
+    this.everConnected = false;
     this.connectTimeoutMs = connectTimeoutMs;
     this.connectTimer = null;
     this.pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
@@ -18,6 +20,7 @@ export class DisplayPeer {
       if (role === 'viewer') onStream(streams[0] || new MediaStream([track]));
     };
     this.pc.onconnectionstatechange = () => {
+      if (this.pc.connectionState === 'connected') this.everConnected = true;
       if (['connected', 'failed', 'closed'].includes(this.pc.connectionState)) clearTimeout(this.connectTimer);
       onConnection(this.pc.connectionState);
     };
@@ -62,8 +65,28 @@ export class DisplayPeer {
     await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
   }
 
+  async refreshDisplay() {
+    if (this.closed || !this.everConnected || this.pc.signalingState !== 'stable') return false;
+    const now = performance.now();
+    if (now - this.lastRefresh < 5000) return false;
+    this.lastRefresh = now;
+    if (this.role === 'viewer') {
+      await this.queue({ type: 'refresh-display' });
+    } else {
+      const offer = await this.pc.createOffer({ iceRestart: true });
+      if (this.closed) return false;
+      await this.pc.setLocalDescription(offer);
+      await this.queue({ type: 'offer', sdp: this.pc.localDescription.sdp });
+    }
+    return true;
+  }
+
   async receive(message) {
     if (this.closed) return;
+    if (message.type === 'refresh-display') {
+      if (this.role === 'host') await this.refreshDisplay();
+      return;
+    }
     if (message.type === 'ice') {
       if (!this.pc.remoteDescription) {
         if (this.pendingIce.length >= 128) throw new Error('Too many pending ICE candidates.');

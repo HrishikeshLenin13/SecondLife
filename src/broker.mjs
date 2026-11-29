@@ -101,7 +101,9 @@ export class Broker {
     const role = this.role(s, secret);
     if (s.state !== 'approved') throw new BrokerError(409, 'Pairing has not been approved.');
     if (s.capability === 'display-compat') throw new BrokerError(409, 'This session uses compatibility frames.');
-    if (!validSignal(message, ['display', 'speakers'].includes(s.capability) ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
+    if (message.type === 'refresh-display') {
+      if (s.capability !== 'display' || role !== 'viewer') throw new BrokerError(400, 'Invalid refresh request.');
+    } else if (!validSignal(message, ['display', 'speakers'].includes(s.capability) ? role : (role === 'host' ? 'viewer' : 'host'))) throw new BrokerError(400, 'Invalid signaling message.');
     const target = role === 'host' ? 'viewer' : 'host';
     if (s.messages[target].length >= 128) throw new BrokerError(429, 'Receiver is not keeping up.');
     s.messages[target].push({ seq: ++s.sent[target], message });

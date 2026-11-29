@@ -6,45 +6,16 @@
   <title>SecondLife — Host</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
 </head>
 <body data-role="host">
-  <header class="topbar">
-    <div class="brand"><img src="/icon.svg" alt="" width="36" height="36"><span>secondlife<span class="accent">.</span></span></div>
-    <div class="top-meta"><span class="pill"><span class="dot"></span> LOCAL HOST</span><span class="version">v0.2 beta</span></div>
-  </header>
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Host</span><span class="version">0.2.0 · beta 9</span></header>
   <main class="shell">
-    <section class="hero"><h1>Connect a device</h1><p>Choose a function and open the invitation on your spare phone, tablet, or computer.</p></section>
+    <div class="page-title"><h1>Device sharing</h1><p>Pair a device on the same Wi-Fi to start a session.</p></div>
     <div class="grid">
-      <section class="card preview-card">
-        <div class="card-header"><div><span class="section-label">HOST</span><h2>Media stream</h2></div><span id="stream-badge" class="pill"><span class="dot dim"></span> STANDBY</span></div>
-        <p id="monitor-notice" class="hint" role="status" hidden></p>
-        <div class="preview" id="preview">
-          <div class="preview-empty" id="placeholder">
-            <svg width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true"><rect x="2" y="2" width="43" height="32" rx="5" stroke="currentColor" stroke-width="2"/><path d="M14 42h19M23 34v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="42" y="20" width="20" height="30" rx="4" fill="#0c1115" stroke="currentColor" stroke-width="2"/><path d="M49 45h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <strong>Ready when you are</strong><span>Your selected window stays private until you approve a receiver and start sharing.</span>
-          </div>
-          <video id="video" autoplay playsinline muted controls hidden></video>
-        </div>
-        <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
-        <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>
-      <button id="exit-studio" class="button secondary">Exit clean output</button><div class="preview-footer"><button id="studio" hidden class="button secondary">Clean camera output</button><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Share entire screen <span aria-hidden="true">↗</span></button><button id="share-tab" class="button secondary" hidden>Choose browser tab</button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
-        <p id="source-label" class="hint" role="status" hidden></p>
-        <div id="capture-feedback" hidden>
-          <p id="capture-reason" class="status" role="status"></p>
-          <button id="recording-settings" class="button secondary" hidden>Open Mac screen recording settings</button>
-          <p id="settings-result" class="hint" role="status"></p>
-          <details id="capture-help" hidden><summary>Screen-sharing permissions on Mac</summary><p class="hint">If choosing a screen repeatedly fails, check the browser you are using under System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording. Reopen that browser if macOS asks. For a single webpage, Chrome also offers a browser tab in its picker.</p></details>
-        </div>
-      </section>
       <section class="card pair-card">
-        <div class="card-header"><div><span class="section-label">PAIRING</span><h2>Pair a device</h2></div><span class="tiny">One receiver</span></div>
-        <div class="steps">
-          <div><span class="step-index">1</span><div><strong>Same Wi-Fi</strong><p>Connect your spare device to your host's trusted local network.</p></div></div>
-          <div><span class="step-index">2</span><div><strong>Open your invitation</strong><p>Create a one-time link and open it in the spare device's browser.</p></div></div>
-          <div><span class="step-index">3</span><div><strong>Approve and share</strong><p>Match the displayed code, then start the selected function.</p></div></div>
-        </div>
+        <div class="card-header"><h2>Pair a device</h2></div>
         <div class="pair-actions">
           <label for="capability">Device function</label>
           <select id="capability" disabled><option value="display">View a computer display</option><option value="display-compat">View display (compatibility, HTTPS)</option><option value="speakers">Play computer tab audio on device</option><option value="camera">Send device camera to computer</option><option value="microphone">Send device microphone to computer</option><option value="files">Share files between devices</option><option value="controls">Use device as MIDI control surface</option></select>
-          <div id="display-settings"><label for="display-quality">Display quality</label><select id="display-quality"><option value="balanced">Balanced · 1080p, 30 fps</option><option value="smooth">Smooth · 720p, 60 fps</option><option value="sharp">Sharp · 1440p, 30 fps</option><option value="economy">Economy · 720p, 15 fps</option></select></div>
+          <div id="display-settings"><label for="display-quality">Display quality</label><select id="display-quality"><option value="balanced">Balanced · 720p, 30 fps</option><option value="fullhd">Full HD · 1080p, 30 fps</option><option value="smooth">Smooth · 720p, 60 fps</option><option value="sharp">Sharp · 1440p, 30 fps</option><option value="economy">Economy · 720p, 15 fps</option></select></div>
           <label for="address">Where is your receiving device?</label><select id="address" disabled><option>Loading host…</option></select>
           <p class="hint" id="capability-hint"></p>
           <button id="create" class="button primary full" disabled>Create one-time invitation</button>
@@ -65,11 +36,31 @@
           <button id="end" class="button ghost full" hidden>End session</button>
         </div>
       </section>
+      <section class="card preview-card">
+        <div class="card-header"><h2>Preview</h2><span id="stream-badge" class="pill"><span class="dot dim"></span> STANDBY</span></div>
+        <p id="monitor-notice" class="hint" role="status" hidden></p>
+        <div class="preview" id="preview">
+          <div class="preview-empty" id="placeholder">
+            <div class="empty-display" aria-hidden="true"></div>
+            <strong>No active stream</strong><span>The preview appears when sharing starts.</span>
+          </div>
+          <video id="video" autoplay playsinline muted controls hidden></video>
+        </div>
+        <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
+        <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>
+      <button id="exit-studio" class="button secondary">Exit clean output</button><div class="preview-footer"><button id="studio" hidden class="button secondary">Clean camera output</button><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Share entire screen <span aria-hidden="true">↗</span></button><button id="share-tab" class="button secondary" hidden>Choose browser tab</button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
+        <p id="source-label" class="hint" role="status" hidden></p>
+        <div id="capture-feedback" hidden>
+          <p id="capture-reason" class="status" role="status"></p>
+          <button id="recording-settings" class="button secondary" hidden>Open Mac screen recording settings</button>
+          <p id="settings-result" class="hint" role="status"></p>
+          <details id="capture-help" hidden><summary>Screen-sharing permissions on Mac</summary><p class="hint">If choosing a screen repeatedly fails, check the browser you are using under System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording. Reopen that browser if macOS asks. For a single webpage, Chrome also offers a browser tab in its picker.</p></details>
+        </div>
+      </section>
     </div>
-    <section class="note-strip"><div><span class="small-icon">◉</span><div><strong>Local by design</strong><p>Direct WebRTC video; no account or external relay.</p></div></div><div><span class="small-icon">◇</span><div><strong>Choose what you share</strong><p>Each capture starts with permission on the sending device.</p></div></div><div><span class="small-icon">↔</span><div><strong>Screen viewing preview</strong><p>Share an existing display or use the macOS virtual monitor.</p></div></div></section>
     <p class="footnote" id="network-notice"></p>
   </main>
-  <footer><span>SecondLife · An open-source hardware-sharing experiment</span><span>Built for devices you already own.</span></footer>
+
   <script type="module" src="/app.mjs"></script>
 </body>
 </html>

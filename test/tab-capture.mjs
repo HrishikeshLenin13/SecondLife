@@ -51,9 +51,22 @@ try {
       }
     }
     return matches >= 5;
-  }, channel, { timeout: 25000, polling: 150 });
+  }, channel, { timeout: 25000, polling: 25 });
   await waitForColor(0);
   if (monitor) {
+    // Runner-clock observation includes automation, capture, WebRTC and polling.
+    const samples = [];
+    for (let i = 0; i < 12; i++) {
+      const channel = (i + 1) % 2;
+      const start = performance.now();
+      await fixture.evaluate(index => {
+        document.body.style.background = index ? '#00ff00' : '#ff0000';
+      }, channel);
+      await waitForColor(channel);
+      samples.push(Math.round(performance.now() - start));
+    }
+    samples.sort((a, b) => a - b);
+    console.log('Monitor change-to-receiver samples (ms):', JSON.stringify(samples));
     // A separate native window covers the browser. A tab or window capture
     // would keep showing the red page and fail the receiver pixel assertion.
     appWindow = spawn('/usr/bin/python3', ['-c', [

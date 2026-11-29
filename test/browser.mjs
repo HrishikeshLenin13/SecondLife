@@ -86,6 +86,20 @@ try {
     return v.videoWidth === 640 && v.videoHeight === 360 && v.currentTime > 0;
   }, undefined, { timeout: 20_000 });
   assert.equal(await viewer.locator('#video').isVisible(), true);
+  await host.locator('#display-quality').selectOption('economy');
+  await host.getByText('Capture quality updated.').waitFor();
+  const refreshedOffer = host.waitForRequest(req => req.url().endsWith('/signal') && req.postDataJSON()?.type === 'offer');
+  await viewer.locator('video').evaluate(v => v.pause());
+  await viewer.locator('#refresh-video').click();
+  await refreshedOffer;
+  await viewer.waitForFunction(() => {
+    const v = document.querySelector('video');
+    return !v.paused && v.videoWidth === 640 && v.currentTime > 0.3;
+  });
+  assert.equal(await host.locator('#stop').isVisible(), true);
+  for (const page of [host, viewer]) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Controls fit the viewport');
+  }
   await host.getByRole('button', { name: 'Stop sharing' }).click();
   await viewer.locator('#join-card').waitFor({ state: 'visible' });
   assert.equal(await host.locator('#video').isVisible(), false);

@@ -66,9 +66,10 @@ function createFrameDisplay(current) {
       if (session !== current) return;
       const id = role === 'host' ? 'stream-badge' : 'receiver-state';
       if (role === 'viewer' && !$('placeholder').hidden) status('Receiving the shared display.');
-      badge(id, 'LIVE', true);
+      if ($(id).textContent.trim() !== 'LIVE') badge(id, 'LIVE', true);
       show('placeholder', false);
-      $('quality').textContent = width ? width + ' × ' + height + ' · Compatibility' : 'Compatibility display';
+      const quality = width ? width + ' × ' + height + ' · Compatibility' : 'Compatibility display';
+      if ($('quality').textContent !== quality) $('quality').textContent = quality;
       if ($('fullscreen')) $('fullscreen').disabled = false;
     },
     onError: error => {
@@ -85,6 +86,7 @@ function attachChannel(capability, channel) {
 function setupPeer() {
   if (peer) return peer;
   const current = session;
+  let attemptedRecovery = false;
   peer = new DisplayPeer({
     role: ['display', 'display-compat', 'speakers'].includes(current.capability) ? role : (role === 'host' ? 'viewer' : 'host'),
     send: (message) => control('signal', message, current),
@@ -110,14 +112,26 @@ function setupPeer() {
       if (!session || session !== current) return;
       const id = role === 'host' ? 'stream-badge' : 'receiver-state';
       badge(id, state.toUpperCase(), state === 'connected');
-      if (state === 'connected') status('Connected directly to your paired device.');
-      if (state === 'failed' || state === 'closed') void finish('Connection ended. Create a fresh invitation to reconnect.', true);
-      clearTimeout(disconnectTimer);
-      if (state === 'disconnected') {
-        status('Connection interrupted. Waiting for the network…', true);
-        disconnectTimer = setTimeout(() => {
-          if (session === current) void finish('Device disconnected. Capture stopped.', true);
-        }, 15_000);
+      if (state === 'connected') {
+        clearTimeout(disconnectTimer);
+        disconnectTimer = null;
+        attemptedRecovery = false;
+        if (role === 'viewer' && current.capability === 'display') show('refresh-video');
+        status('Connected directly to your paired device.');
+        return;
+      }
+      if (state === 'closed') { void finish('Connection closed.', true); return; }
+      if (state !== 'disconnected' && state !== 'failed') return;
+      if (state === 'failed' && !(peer.everConnected && current.capability === 'display')) {
+        void finish('Connection ended. Create a fresh invitation to reconnect.', true); return;
+      }
+      status('Connection interrupted. Reconnecting…', true);
+      if (!disconnectTimer) disconnectTimer = setTimeout(() => {
+        if (session === current) void finish('Device disconnected. Capture stopped.', true);
+      }, 15_000);
+      if (current.capability === 'display' && peer.everConnected && !attemptedRecovery) {
+        attemptedRecovery = true;
+        void peer.refreshDisplay().catch(() => { /* The disconnect deadline still applies. */ });
       }
     },
     onError: (error) => { if (session === current) void finish('Signaling failed: ' + error.message, true); },
@@ -164,7 +178,7 @@ async function requestWakeLock() {
 
 function clearMedia() {
   releaseWakeLock();
-  clearTimeout(disconnectTimer);
+  clearTimeout(disconnectTimer); disconnectTimer = null;
   frameDisplay?.close(); frameDisplay = null;
   controls?.close(); controls = null;
   peer?.close(); peer = null;
@@ -214,6 +228,7 @@ async function finish(message, error = false, notify = true) {
     $('open-test').removeAttribute('href'); show('open-test', false);
     badge('stream-badge', 'STANDBY', false);
   } else {
+    show('refresh-video', false);
     show('capture', false);
     show('camera-options', false);
     show('wake', false);
@@ -229,7 +244,9 @@ function startStats() {
   if (statsTimer) return;
   statsTimer = setInterval(async () => {
     try {
-      const value = await peer?.stats();
+      const activePeer = peer;
+      const value = await activePeer?.stats();
+      if (peer !== activePeer) return;
       if (!value || !value.width || !value.height) return;
       const parts = [value.width + ' × ' + value.height];
       if (Number.isFinite(value.fps)) parts.push(Math.round(value.fps) + ' fps');
@@ -338,7 +355,8 @@ function startPolling() {
 }
 
 const presets = {
-  balanced: [1920, 1080, 30],
+  balanced: [1280, 720, 30],
+  fullhd: [1920, 1080, 30],
   smooth: [1280, 720, 60],
   sharp: [2560, 1440, 30],
   economy: [1280, 720, 15],
@@ -434,6 +452,19 @@ async function hostInit() {
       $('settings-result').textContent = error.message;
     } finally { button.disabled = false; }
   });
+  $('display-quality').addEventListener('change', async () => {
+    const current = session;
+    const track = stream?.getVideoTracks()[0];
+    if (current?.capability !== 'display' || !track) return;
+    const [width, height, fps] = presets[$('display-quality').value];
+    const select = $('display-quality');
+    select.disabled = true;
+    try {
+      await track.applyConstraints({ width: { max: width }, height: { max: height }, frameRate: { max: fps } });
+      if (session === current) status('Capture quality updated.');
+    } catch { if (session === current) status('This display cannot apply that quality setting. Sharing continues.', true); }
+    finally { if (session === current) select.disabled = false; }
+  });
   $('retry-compat').addEventListener('click', () => {
     $('capability').value = 'display-compat';
     syncCapabilitySelection();
@@ -466,7 +497,7 @@ async function hostInit() {
     $('create').disabled = true; $('address').disabled = true;
     const capability = $('capability').value;
     $('capability').disabled = true;
-    $('display-quality').disabled = true;
+    $('display-quality').disabled = capability !== 'display';
     try {
       if (secureCapabilities.has(capability) && !addressSupportsSecureCapabilities($('address').value)) {
         throw new Error('Select regular display for Wi-Fi, or choose This computer to test this capability locally.');
@@ -670,6 +701,20 @@ function openViewerInvitation() {
 }
 
 function viewerInit() {
+  $('refresh-video').addEventListener('click', async () => {
+    const current = session;
+    if (current?.capability !== 'display' || !peer) return;
+    try {
+      if (video.srcObject) {
+        const media = video.srcObject;
+        video.srcObject = null;
+        video.srcObject = media;
+        void video.play().catch(() => {});
+      }
+      const refreshed = await peer.refreshDisplay();
+      if (session === current) status(refreshed ? 'Refreshing the video connection…' : 'Playback resumed.');
+    } catch { if (session === current) status('Video refresh failed. Disconnect and pair again.', true); }
+  });
   $('wake').addEventListener('click', () => {
     if (wantAwake) releaseWakeLock();
     else { wantAwake = true; void requestWakeLock(); }

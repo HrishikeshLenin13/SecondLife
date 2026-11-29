@@ -1,3 +1,10 @@
+## Changes in beta 9
+
+- A new icon, compact host console and simpler phone controls.
+- Balanced screen sharing starts at up to 720p and 30 fps. Change quality while sharing, including Full HD for small text.
+- Direct display sessions attempt to recover their connection after an interruption. The receiver can refresh playback with the current approval.
+- Compatibility display retries stalled HTTP frame requests and reuses its drawing surface across frames.
+
 ## Changes in beta 8
 
 - Open the screen recording settings pane from the Mac host after a display capture error. The user grants permission in System Settings.

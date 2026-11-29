@@ -112,6 +112,30 @@ try {
     }
     throw error;
   });
+  if (compat) {
+    // Hang one frame read until the application's request deadline aborts it.
+    await device.evaluate(() => {
+      const fetchOriginal = window.fetch;
+      window.fixtureAborted = false;
+      window.fetch = function(url, options) {
+        if (String(url).includes('/frame?')) {
+          window.fetch = fetchOriginal;
+          return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => {
+            window.fixtureAborted = true;
+            reject(new DOMException('Interrupted request', 'AbortError'));
+          }, { once: true }));
+        }
+        return fetchOriginal.call(window, url, options);
+      };
+    });
+    await device.waitForFunction(() => window.fixtureAborted);
+    const before = await device.locator('#frame-image').getAttribute('src');
+    await device.waitForFunction(old => {
+      const image = document.querySelector('#frame-image');
+      return image.src !== old && image.complete && image.naturalWidth === 320;
+    }, before);
+    console.log('Compatibility frames resumed after a hung request with the same receiver.');
+  }
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
   console.log('Paired, retried capture, received display and disconnected: ' + hostName + ' to ' + receiverName + (compat ? ' (JPEG compatibility mode)' : ' (WebRTC)'));
