@@ -46,7 +46,29 @@
           </div>
           <video id="video" autoplay playsinline muted controls hidden></video>
         </div>
-      <section id="dashboard" hidden><h3>Task dashboard</h3><p id="dashboard-id" class="hint"></p><ul id="task-cards" aria-live="polite"></ul><form id="task-form"><label>Task name<input required maxlength="80" id="task-title" placeholder="Test suite"></label><label>Status<select id="task-state"><option value="running">Running</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label><button class="button primary">Post update</button></form></section>
+      <section id="dashboard" hidden>
+        <h3>Task dashboard</h3>
+        <p id="dashboard-id" class="hint"></p>
+        <section id="questions-section" hidden>
+          <h4>Questions</h4>
+          <ul id="device-questions" aria-live="polite"></ul>
+        </section>
+        <ul id="task-cards" aria-live="polite" aria-label="Recent tasks"></ul>
+        <form id="task-form"><fieldset>
+          <legend>Post a task update</legend>
+          <label>Task name<input required maxlength="80" id="task-title" name="title" placeholder="Test suite"></label>
+          <label>Status<select id="task-state" name="state"><option value="running">Running</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label>
+          <button class="button primary">Post update</button>
+        </fieldset></form>
+        <details><summary>Ask your device</summary>
+          <form id="question-form"><fieldset>
+            <label>Question<input required maxlength="240" name="question"></label>
+            <label>First choice<input required maxlength="80" name="first"></label>
+            <label>Second choice<input required maxlength="80" name="second"></label>
+            <button class="button secondary">Send question</button>
+          </fieldset></form>
+        </details>
+      </section>
       <section id="desk-board" aria-label="Desk board" hidden></section>
         <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
         <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>

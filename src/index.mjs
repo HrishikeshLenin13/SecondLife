@@ -15,6 +15,7 @@ const assets = new Map([
   ['/view', ['view.html', 'text/html; charset=utf-8']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/compat.mjs', ['compat.mjs', 'text/javascript; charset=utf-8']],
+  ['/task-dashboard.mjs', ['task-dashboard.mjs', 'text/javascript; charset=utf-8']],
   ['/desk.mjs', ['desk.mjs', 'text/javascript; charset=utf-8']],
   ['/files.mjs', ['files.mjs', 'text/javascript; charset=utf-8']],
   ['/controls.mjs', ['controls.mjs', 'text/javascript; charset=utf-8']],

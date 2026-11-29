@@ -1,4 +1,5 @@
 // Exercise the receiver's normal UI with two different browser engines.
+import { checkDashboard } from './dashboard-flow.mjs';
 import { checkDeskBoard } from './desk-flow.mjs';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -139,6 +140,7 @@ try {
   }
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
+  await checkDashboard(host, device);
   if (receiverName === 'firefox') await checkDeskBoard(host, device);
   console.log('Paired, retried capture, received display and disconnected: ' + hostName + ' to ' + receiverName + (compat ? ' (JPEG compatibility mode)' : ' (WebRTC)'));
 } finally {

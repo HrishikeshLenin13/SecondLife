@@ -1,5 +1,6 @@
 import { FrameDisplay } from './compat.mjs';
 import { QrCode } from './vendor/qrcode.mjs';
+import { TaskDashboard } from './task-dashboard.mjs';
 import { DeskBoard } from './desk.mjs';
 import { FileShelf } from './files.mjs';
 import { ControlSurface } from './controls.mjs';
@@ -36,9 +37,11 @@ async function api(path, { body, secret, keepalive = false } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store', keepalive, signal: controller?.signal,
     });
-    const result = await res.json();
-    if (!res.ok) throw new Error(result.error || 'Request failed.');
-    return result;
+    if (!res.ok) {
+      const result = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(result.error || 'Request failed.'), { status: res.status });
+    }
+    return await res.json();
   } catch (error) {
     if (error instanceof TypeError || error.name === 'AbortError') {
       throw new Error(role === 'host'
@@ -178,40 +181,10 @@ async function requestWakeLock() {
   }
 }
 
-let lastCards = '';
-function renderCards(cards) {
-  const key = JSON.stringify(cards);
-  if (lastCards === key) return;
-  lastCards = key;
-  const rows = cards.map(card => {
-    const row = document.createElement('li');
-    const label = document.createElement('strong');
-    label.textContent = card.title;
-    const info = document.createElement('span');
-    info.textContent = [card.state, card.percent == null ? '' : card.percent + '%', card.detail].filter(Boolean).join(' · ');
-    row.append(label, info);
-    return row;
-  });
-  if (!rows.length) {
-    const empty = document.createElement('li');
-    empty.textContent = 'Waiting for the first task update.';
-    rows.push(empty);
-  }
-  $('task-cards').replaceChildren(...rows);
-}
-$('task-form')?.addEventListener('submit', async event => {
-  event.preventDefault();
-  const current = session;
-  if (!current || current.capability !== 'dashboard') return;
-  try {
-    await api('/api/host/dashboard', { body: { sessionId: current.id, title: $('task-title').value, state: $('task-state').value } });
-  } catch (error) { if (session === current) status(error.message, true); }
-});
+let dashboard = null;
 
 function clearMedia() {
-  lastCards = '';
-  $('task-cards').replaceChildren();
-  $('task-form')?.reset();
+  dashboard?.close(); dashboard = null;
   $('dashboard-id').textContent = '';
   show('dashboard', false);
   document.body.classList.remove('dashboard-active');
@@ -332,6 +305,12 @@ function startPolling() {
               show('wake', Boolean(navigator.wakeLock));
               $('dashboard-id').textContent = 'Updates from your paired computer';
             }
+            dashboard = new TaskDashboard($('dashboard'), {
+              postTask: card => api('/api/host/dashboard', { body: { ...card, sessionId: current.id } }),
+              ask: prompt => api('/api/host/dashboard/question', { body: { ...prompt, sessionId: current.id } }),
+              reply: role === 'viewer' ? choice => control('answer', choice, current) : null,
+              onError: message => status(message, true),
+            });
             status('Task dashboard connected.');
           } else if (role === 'host') {
             show('approval', false); $('code').textContent = '';
@@ -390,18 +369,28 @@ function startPolling() {
         }
         if (mine !== generation) return;
       }
-      if (result.cards) renderCards(result.cards);
+      if (dashboard && result.cards) {
+        dashboard.setOnline(true);
+        dashboard.render(result);
+        if (failures) status('Task dashboard reconnected.');
+      }
       cursor = result.cursor;
       failures = 0;
     } catch (error) {
       if (mine !== generation) return;
       failures++;
-      if (failures >= 3 || /expired|credential/i.test(error.message)) {
+      if (dashboard && (!error.status || error.status >= 500)) {
+        dashboard.setOnline(false);
+        status('Connection interrupted. Retrying this dashboard…', true);
+        pollTimer = setTimeout(tick, Math.min(8000, 1000 * 2 ** Math.min(failures - 1, 3)));
+        return;
+      }
+      if (failures >= 3 || [403, 404].includes(error.status) || /expired|credential/i.test(error.message)) {
         await finish('Connection ended: ' + error.message, true); return;
       }
       status('Waiting for the host connection…', true);
     }
-    if (mine === generation) pollTimer = setTimeout(tick, 650);
+    if (mine === generation) pollTimer = setTimeout(tick, dashboard && document.hidden ? 4000 : 650);
   }
   void tick();
 }
@@ -438,7 +427,7 @@ function syncCapabilitySelection() {
   if ($('capability').selectedOptions[0]?.disabled) $('capability').value = 'display';
   show('display-settings', $('capability').value === 'display');
   if ($('capability').value === 'dashboard') {
-    $('capability-hint').textContent = 'Approve a device to show task updates from this computer or a local MCP client.';
+    $('capability-hint').textContent = 'Track a command from this computer or send a question for your device to answer.';
     return;
   }
   if ($('capability').value === 'desk') {
