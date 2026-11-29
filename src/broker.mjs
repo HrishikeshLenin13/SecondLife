@@ -23,7 +23,7 @@ export class Broker {
   }
 
   create(capability = 'display') {
-    if (!['display', 'display-compat', 'speakers', 'camera', 'microphone', 'controls', 'files', 'desk'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
+    if (!['display', 'display-compat', 'speakers', 'camera', 'microphone', 'controls', 'files', 'desk', 'dashboard'].includes(capability)) throw new BrokerError(400, 'Unknown capability.');
     this.sweep();
     const active = [...this.sessions.values()].filter(s => !['closed', 'declined'].includes(s.state));
     if (active.length >= 8) throw new BrokerError(429, 'Too many active sessions. End one first.');
@@ -82,6 +82,7 @@ export class Broker {
       state: s.state, role, code: s.state === 'pending' ? s.code : null,
       expiresAt: s.expiresAt, messages: s.messages[role].map(entry => entry.message),
       cursor: s.sent[role],
+      ...(s.capability === 'dashboard' && s.state === 'approved' && { cards: s.cards ?? [] }),
     };
   }
 
@@ -100,6 +101,7 @@ export class Broker {
     const s = this.get(key);
     const role = this.role(s, secret);
     if (s.state !== 'approved') throw new BrokerError(409, 'Pairing has not been approved.');
+    if (s.capability === 'dashboard') throw new BrokerError(409, 'Dashboard sessions use status polling.');
     if (s.capability === 'display-compat') throw new BrokerError(409, 'This session uses compatibility frames.');
     if (message.type === 'refresh-display') {
       if (s.capability !== 'display' || role !== 'viewer') throw new BrokerError(400, 'Invalid refresh request.');
@@ -140,6 +142,7 @@ export class Broker {
     s.code = null;
     s.messages = { host: [], viewer: [] };
     s.frame = null;
+    delete s.cards;
     s.expiresAt = this.clock() + 30_000;
     return { ok: true };
   }

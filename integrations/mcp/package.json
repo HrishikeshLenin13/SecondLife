@@ -1,0 +1,7 @@
+{
+  "name": "secondlife-dashboard-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.mjs", "test": "node --test integration.test.mjs" },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2", "zod": "^3.25.76" }
+}

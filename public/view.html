@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SecondLife — Receiver</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head>
 <body data-role="viewer">
-  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Receiver</span><span class="version">0.2.0 · beta 10</span></header>
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Receiver</span><span class="version">0.2.0 · beta 11</span></header>
   <main class="receiver-shell">
     <section id="join-card" class="card join-card">
 
@@ -17,6 +17,7 @@
     <section class="card receiver-card" id="receiver-card" hidden>
       <div class="card-header"><h2>Session</h2><div id="receiver-state" class="pill"><span class="dot"></span> CONNECTING</div></div>
       <div class="preview receiver-preview"><div class="preview-empty" id="placeholder"><strong>Waiting for the host</strong><span>Choose a screen or window on your host computer.</span></div><img id="frame-image" alt="Shared display" hidden><video id="video" autoplay muted playsinline controls hidden></video></div>
+      <section id="dashboard" hidden><h3>Task dashboard</h3><p id="dashboard-id" class="hint"></p><ul id="task-cards" aria-live="polite"></ul></section>
       <section id="desk-board" aria-label="Desk board" hidden></section>
       <section id="midi-device" hidden><h3>Control surface</h3><div id="pads"></div><label>Controller 16 <input type="range" min="0" max="127" data-cc="16"></label><label>Controller 17 <input type="range" min="0" max="127" data-cc="17"></label><button id="enable-tilt" class="button secondary">Use tilt for controller 16</button></section>
       <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>

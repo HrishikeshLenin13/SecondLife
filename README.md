@@ -29,6 +29,25 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 
 Physical devices still need field verification. The release ZIPs are unsigned. See [compatibility testing](docs/testing.md).
 
+## Put a build on your spare screen
+
+From a checkout, run `npm start -- --lan --open` on your computer. Choose **Task dashboard · builds and progress**, create an invitation, scan it on your phone, and approve the matching code. Enter a task name and click **Post update**. Reuse the title to update that card. Each dashboard holds the eight most recently updated tasks in memory until disconnect or expiry. Use a trusted local network, since an HTTP dashboard sends its card text over HTTP.
+
+To post from an MCP client on the host computer, run `npm ci --prefix integrations/mcp` once. Register this stdio server in your client's MCP settings, replacing the example path with the absolute path to your checkout:
+
+```json
+{
+  "mcpServers": {
+    "secondlife": {
+      "command": "node",
+      "args": ["/absolute/path/to/SecondLife/integrations/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Ask the client to “post a running task called Unit tests to SecondLife, run my tests, and update that card with the result.” The adapter publishes the title, state, optional detail and percentage supplied by the client. With multiple approved dashboards, pass the session ID printed on the host. Local scripts can also POST the same JSON to `/api/host/dashboard` with the matching Origin and JSON content type. The host accepts updates from local processes while a dashboard is approved. For a custom port or trusted HTTPS, set `SECONDLIFE_ORIGIN` in the adapter environment.
+
 ## Try Desk board
 
 Select **Desk board · sketch, notes & links** under **Device function**, create an invitation and approve your phone. Draw on the phone while watching the computer, or paste a URL or a code snippet on either device. Each device can undo its own strokes and save the shared sketch as a PNG. Select **Copy** or **Open link** to use a note.
@@ -40,7 +59,7 @@ The board uses a direct, ordered WebRTC data channel. Drawings and notes live in
 If Node.js 20 or newer and npm are already installed, start Wi-Fi sharing from Terminal with the source-only release. It uses your existing Node installation and opens the host page. Leave Terminal open during sharing.
 
 ```sh
-npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.10/secondlife-0.2.0-beta.10.tgz -- secondlife --lan --open
+npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.11/secondlife-0.2.0-beta.11.tgz -- secondlife --lan --open
 ```
 
 After pairing, click **Share entire screen**, select **Entire Screen** in the browser picker, click the display thumbnail and confirm **Share**. The receiver follows visible changes on that display, including switching tabs or apps. In Chrome, **Choose browser tab** shares a single webpage. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.

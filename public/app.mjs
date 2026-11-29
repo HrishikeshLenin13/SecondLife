@@ -178,7 +178,43 @@ async function requestWakeLock() {
   }
 }
 
+let lastCards = '';
+function renderCards(cards) {
+  const key = JSON.stringify(cards);
+  if (lastCards === key) return;
+  lastCards = key;
+  const rows = cards.map(card => {
+    const row = document.createElement('li');
+    const label = document.createElement('strong');
+    label.textContent = card.title;
+    const info = document.createElement('span');
+    info.textContent = [card.state, card.percent == null ? '' : card.percent + '%', card.detail].filter(Boolean).join(' · ');
+    row.append(label, info);
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.textContent = 'Waiting for the first task update.';
+    rows.push(empty);
+  }
+  $('task-cards').replaceChildren(...rows);
+}
+$('task-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const current = session;
+  if (!current || current.capability !== 'dashboard') return;
+  try {
+    await api('/api/host/dashboard', { body: { sessionId: current.id, title: $('task-title').value, state: $('task-state').value } });
+  } catch (error) { if (session === current) status(error.message, true); }
+});
+
 function clearMedia() {
+  lastCards = '';
+  $('task-cards').replaceChildren();
+  $('task-form')?.reset();
+  $('dashboard-id').textContent = '';
+  show('dashboard', false);
+  document.body.classList.remove('dashboard-active');
   releaseWakeLock();
   clearTimeout(disconnectTimer); disconnectTimer = null;
   frameDisplay?.close(); frameDisplay = null;
@@ -284,7 +320,20 @@ function startPolling() {
           show('approval'); status('Compare the six-digit code before approving.');
         }
         if (result.state === 'approved') {
-          if (role === 'host') {
+          if (current.capability === 'dashboard') {
+            document.body.classList.add('dashboard-active');
+            show('dashboard');
+            if (role === 'host') {
+              show('approval', false); show('share', false);
+              $('code').textContent = '';
+              $('dashboard-id').textContent = 'Session ' + current.id;
+            } else {
+              show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
+              show('wake', Boolean(navigator.wakeLock));
+              $('dashboard-id').textContent = 'Updates from your paired computer';
+            }
+            status('Task dashboard connected.');
+          } else if (role === 'host') {
             show('approval', false); $('code').textContent = '';
             if (['display', 'display-compat', 'speakers'].includes(current.capability)) {
               $('share').textContent = current.capability === 'speakers' ? 'Choose tab audio' : 'Share entire screen';
@@ -341,6 +390,7 @@ function startPolling() {
         }
         if (mine !== generation) return;
       }
+      if (result.cards) renderCards(result.cards);
       cursor = result.cursor;
       failures = 0;
     } catch (error) {
@@ -387,6 +437,10 @@ function syncCapabilitySelection() {
   }
   if ($('capability').selectedOptions[0]?.disabled) $('capability').value = 'display';
   show('display-settings', $('capability').value === 'display');
+  if ($('capability').value === 'dashboard') {
+    $('capability-hint').textContent = 'Approve a device to show task updates from this computer or a local MCP client.';
+    return;
+  }
   if ($('capability').value === 'desk') {
     $('capability-hint').textContent = 'Draw together and send notes or links in one session. No screen or camera access needed.';
     return;

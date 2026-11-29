@@ -6,6 +6,7 @@ import { networkInterfaces, release } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn, execFile } from 'node:child_process';
 import { parseArgs, promisify } from 'node:util';
+import { publishCard } from './dashboard.mjs';
 import { Broker, BrokerError } from './broker.mjs';
 
 const publicDir = new URL('../public/', import.meta.url);
@@ -125,6 +126,10 @@ export function createApp({ broker = new Broker(), addresses = localAddresses(),
         try { await openRecordingSettings(); }
         catch { throw new BrokerError(503, 'Open System Settings manually using the instructions below.'); }
         return json(res, 200, { requested: true });
+      }
+      if (pathname === '/api/host/dashboard' && req.method === 'POST') {
+        if (!onHost) throw new BrokerError(403, 'Publish from the host computer.');
+        return json(res, 200, publishCard(broker, await body(req)));
       }
       if (pathname === '/api/host/session' && req.method === 'POST' && onHost) {
         const data = await body(req);

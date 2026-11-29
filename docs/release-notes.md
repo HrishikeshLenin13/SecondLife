@@ -1,3 +1,8 @@
+## Changes in beta 11
+
+- Pair a spare device as a task dashboard. Update cards from the host form, local build scripts or the optional MCP adapter in the source checkout.
+- Each paired dashboard holds eight recent tasks. Disconnecting clears its cards.
+
 ## Changes in beta 10
 
 - Desk board turns a phone or tablet into a shared sketchpad. Ink appears on both devices as you draw. Either device can export the board as PNG or undo its own strokes.

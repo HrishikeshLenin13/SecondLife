@@ -6,7 +6,7 @@
   <title>SecondLife — Host</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
 </head>
 <body data-role="host">
-  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Host</span><span class="version">0.2.0 · beta 10</span></header>
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Host</span><span class="version">0.2.0 · beta 11</span></header>
   <main class="shell">
     <div class="page-title"><h1>Device sharing</h1><p>Pair a device on the same Wi-Fi to start a session.</p></div>
     <div class="grid">
@@ -14,7 +14,7 @@
         <div class="card-header"><h2>Pair a device</h2></div>
         <div class="pair-actions">
           <label for="capability">Device function</label>
-          <select id="capability" disabled><option value="display">View a computer display</option><option value="desk">Desk board · sketch, notes &amp; links</option><option value="display-compat">View display (compatibility, HTTPS)</option><option value="speakers">Play computer tab audio on device</option><option value="camera">Send device camera to computer</option><option value="microphone">Send device microphone to computer</option><option value="files">Share files between devices</option><option value="controls">Use device as MIDI control surface</option></select>
+          <select id="capability" disabled><option value="display">View a computer display</option><option value="dashboard">Task dashboard · builds and progress</option><option value="desk">Desk board · sketch, notes &amp; links</option><option value="display-compat">View display (compatibility, HTTPS)</option><option value="speakers">Play computer tab audio on device</option><option value="camera">Send device camera to computer</option><option value="microphone">Send device microphone to computer</option><option value="files">Share files between devices</option><option value="controls">Use device as MIDI control surface</option></select>
           <div id="display-settings"><label for="display-quality">Display quality</label><select id="display-quality"><option value="balanced">Balanced · 720p, 30 fps</option><option value="fullhd">Full HD · 1080p, 30 fps</option><option value="smooth">Smooth · 720p, 60 fps</option><option value="sharp">Sharp · 1440p, 30 fps</option><option value="economy">Economy · 720p, 15 fps</option></select></div>
           <label for="address">Where is your receiving device?</label><select id="address" disabled><option>Loading host…</option></select>
           <p class="hint" id="capability-hint"></p>
@@ -46,6 +46,7 @@
           </div>
           <video id="video" autoplay playsinline muted controls hidden></video>
         </div>
+      <section id="dashboard" hidden><h3>Task dashboard</h3><p id="dashboard-id" class="hint"></p><ul id="task-cards" aria-live="polite"></ul><form id="task-form"><label>Task name<input required maxlength="80" id="task-title" placeholder="Test suite"></label><label>Status<select id="task-state"><option value="running">Running</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label><button class="button primary">Post update</button></form></section>
       <section id="desk-board" aria-label="Desk board" hidden></section>
         <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
         <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>
