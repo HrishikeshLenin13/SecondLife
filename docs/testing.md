@@ -2,7 +2,7 @@
 
 The Node suite checks pairing, expiry, role permissions, queue limits, HTTP handling, WebRTC signaling and a trusted TLS frame round trip (where OpenSSL is available). CI runs it on Windows, macOS and Ubuntu with Node 20, 22 and 24. The macOS job creates and removes a virtual monitor and checks its active display ID. Packaged builds start from their extracted archives on each release runner.
 
-The Chromium job opens isolated host and device browser sessions. It exercises video playback, stopping, repeat pairing, rejection, camera and microphone media with emulated capture devices, MIDI messages, file acceptance and byte comparison, and tab-audio track selection. Use `npm run test:browser` with the documented Playwright version.
+The Chromium job opens isolated host and device browser sessions. It exercises video playback, stopping, repeat pairing, rejection, camera and microphone media with emulated capture devices, MIDI messages, file acceptance and byte comparison, and tab-audio track selection. The Desk board tests draw across connected pages, undo one participant’s stroke, exchange notes, and inspect the exported PNG. Chromium also exercises touch input and copying over both localhost and HTTP LAN. Use `npm run test:browser` with the documented Playwright version.
 
 ## Physical-device acceptance
 
@@ -16,6 +16,7 @@ Use the exact beta ZIP for your host architecture. Note the host and spare devic
 | Speakers | Tab audio audible on device and silent after disconnection |
 | MIDI and tilt | Selected physical or virtual output receives pad notes and CC values, including note release |
 | Files | Matching source and destination bytes, declined offer and interrupted transfer |
+| Desk board | Draw on both devices, undo one stroke, open a shared URL, copy a multiline note, and check the saved PNG on the receiving device |
 | Network recovery | Interrupt Wi-Fi, confirm capture stops, reconnect with a fresh invitation |
 | Long session | Record duration, battery use, reconnect behavior and observed heat or latency |
 

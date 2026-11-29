@@ -23,7 +23,17 @@ const browser = await chromium.launch({
 
 try {
   const host = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-  const viewer = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const viewer = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  await viewer.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: {
+      async request() {
+        const lock = new EventTarget();
+        lock.release = async () => { window.fixtureWakeHeld = false; lock.dispatchEvent(new Event('release')); };
+        window.fixtureWakeHeld = true;
+        return lock;
+      },
+    } });
+  });
   const pageErrors = [];
   for (const page of [host, viewer]) page.on('pageerror', (error) => pageErrors.push(error.message));
   await host.addInitScript(() => {
@@ -101,6 +111,10 @@ try {
   for (const page of [host, viewer]) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Controls fit the viewport');
   }
+  await viewer.bringToFront();
+  await viewer.locator('#fullscreen').click();
+  await viewer.waitForFunction(() => document.fullscreenElement?.classList.contains('receiver-preview'));
+  await viewer.evaluate(() => document.exitFullscreen());
   await host.getByRole('button', { name: 'Stop sharing' }).click();
   await viewer.locator('#join-card').waitFor({ state: 'visible' });
   assert.equal(await host.locator('#video').isVisible(), false);
@@ -183,6 +197,12 @@ try {
   await viewer.locator('#join').click();
   await host.locator('#approve').click();
   await host.locator('#file-shelf').waitFor({ state: 'visible' });
+  await viewer.locator('[data-file=input]').setInputFiles({ name: 'decline.txt', mimeType: 'text/plain', buffer: Buffer.from('declined') });
+  await viewer.locator('[data-file=offer]').click();
+  await host.locator('[data-file=decline]').click();
+  await viewer.getByText('Offer declined. Choose another file.').waitFor();
+  assert.equal(await host.locator('[data-file=save]').isVisible(), false);
+
   const payload = Buffer.alloc(91_234, 0x5a);
   await host.locator('[data-file=input]').setInputFiles({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: payload });
   await host.locator('[data-file=offer]').click();
@@ -204,6 +224,12 @@ try {
   await viewer.locator('#join').click();
   await host.locator('#approve').click();
   await viewer.getByText('This session plays sound only.', { exact: false }).waitFor();
+  await viewer.bringToFront();
+  await viewer.locator('#wake').click();
+  await viewer.waitForFunction(() => window.fixtureWakeHeld);
+  await viewer.locator('#wake').click();
+  await viewer.waitForFunction(() => window.fixtureWakeHeld === false);
+
   await host.evaluate(() => { window.failNextAudioCapture = true; });
   await host.locator('#share').click();
   await host.getByText('No tab audio source was available.', { exact: false }).waitFor();
@@ -216,7 +242,7 @@ try {
   await host.locator('#stop').click();
   await viewer.locator('#join-card').waitFor();
   if (testLan) await host.locator('#address').selectOption('http://' + addresses[0] + ':' + server.address().port);
-  await checkDeskBoard(host, viewer);
+  await checkDeskBoard(host, viewer, { touch: true });
   assert.deepEqual(pageErrors, []);
   console.log('Browser integration passed for display, camera, microphone, speakers, MIDI and files.');
 } finally {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkDeskBoard(host, device) {
+export async function checkDeskBoard(host, device, { touch = false } = {}) {
   const board = page => page.locator('#desk-board');
   const canvas = page => board(page).locator('canvas');
   const ink = (page, x, y, expected) => page.waitForFunction(args => {
@@ -37,6 +37,11 @@ export async function checkDeskBoard(host, device) {
   await ink(host, 600, 375, false);
   await ink(host, 600, 188, true); // Undo affects only the author's strokes.
 
+  if (touch) {
+    await device.touchscreen.tap(...await from(device, 0.75, 0.25));
+    await ink(host, 900, 188, true);
+  }
+
   const text = '<example>\n  sample = 42';
   await device.locator('[data-desk=text]').fill(text);
   await device.locator('[data-desk=send]').click();
@@ -48,6 +53,18 @@ export async function checkDeskBoard(host, device) {
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), url);
 
+  if (touch) {
+    const hostOrigin = new URL(host.url()).origin;
+    await host.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: hostOrigin });
+    await host.bringToFront();
+    await board(host).locator('li').filter({ hasText: 'sample = 42' }).getByRole('button', { name: 'Copy' }).click();
+    assert.equal(await host.evaluate(() => navigator.clipboard.readText()), text);
+    if (await device.evaluate(() => !window.isSecureContext)) {
+      await device.bringToFront();
+      await board(device).locator('li').filter({ hasText: url }).getByRole('button', { name: 'Copy' }).click();
+      assert.equal(await device.evaluate(() => getSelection().toString()), url);
+    }
+  }
   const downloading = host.waitForEvent('download');
   await host.locator('[data-desk=save]').click();
   const download = await downloading;
@@ -58,6 +75,18 @@ export async function checkDeskBoard(host, device) {
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 750);
   assert.equal(download.suggestedFilename(), 'SecondLife-board.png');
+  const containsTealInk = await host.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = 9;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(image, 596, 184, 9, 9, 0, 0, 9, 9);
+    const pixels = ctx.getImageData(0, 0, 9, 9).data;
+    return pixels.some((r, i) => i % 4 === 0 && r === 25 && pixels[i + 1] === 78 && pixels[i + 2] === 82 && pixels[i + 3] === 255);
+  }, png.toString('base64'));
+  assert.ok(containsTealInk, 'Saved drawing contains the host’s teal stroke');
   assert.ok(await device.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
