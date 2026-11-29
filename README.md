@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/HrishikeshLenin13/SecondLife/actions/workflows/ci.yml/badge.svg)](https://github.com/HrishikeshLenin13/SecondLife/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/HrishikeshLenin13/SecondLife?include_prereleases)](https://github.com/HrishikeshLenin13/SecondLife/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Another screen. Already yours.**
+**Put a spare phone or tablet to work on your desk.**
 
-Use a spare device as a display, camera, microphone, speaker, or MIDI control surface. Transfer a selected file over the same pairing system. No required cloud account, subscription, or server-side video relay.
+Use a spare device as a display, camera, microphone, speaker, or MIDI control surface. Use Desk board to sketch together, move links and code snippets between devices, and export your drawing. You can also transfer files. No required cloud account, subscription, or server-side video relay.
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
@@ -24,16 +24,23 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 | Camera and microphone | Send a chosen device camera or microphone to the host | Chromium with emulated devices, trusted HTTPS over Wi-Fi |
 | Speaker | Play shared browser tab audio on the receiver | Chromium integration |
 | Control surface | Send MIDI pads, sliders and optional tilt | Chromium message delivery; physical MIDI unverified |
+| Desk board | Draw together with touch, pen or mouse, undo your strokes, export PNG, and send notes or links | Browser pairing and two-way board tests |
 | File sharing | Offer, accept, and download a file | Chromium byte-for-byte transfer |
 
 Physical devices still need field verification. The release ZIPs are unsigned. See [compatibility testing](docs/testing.md).
+
+## Try Desk board
+
+Select **Desk board · sketch, notes & links** under **Device function**, create an invitation and approve your phone. Draw on the phone while watching the computer, or paste a URL or a code snippet on either device. Each device can undo its own strokes and save the shared sketch as a PNG. Select **Copy** or **Open link** to use a note.
+
+The board uses a direct, ordered WebRTC data channel. Drawings and notes live in the paired pages for the session. Save your drawing and copy any notes before disconnecting. Each participant has room for 96 strokes and their 12 most recent notes, up to 4,000 characters per note. If clipboard access is unavailable on HTTP Wi-Fi, **Copy** selects the note for manual copying.
 
 ## Quick start
 
 If Node.js 20 or newer and npm are already installed, start Wi-Fi sharing from Terminal with the source-only release. It uses your existing Node installation and opens the host page. Leave Terminal open during sharing.
 
 ```sh
-npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.9/secondlife-0.2.0-beta.9.tgz -- secondlife --lan --open
+npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.10/secondlife-0.2.0-beta.10.tgz -- secondlife --lan --open
 ```
 
 After pairing, click **Share entire screen**, select **Entire Screen** in the browser picker, click the display thumbnail and confirm **Share**. The receiver follows visible changes on that display, including switching tabs or apps. In Chrome, **Choose browser tab** shares a single webpage. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.

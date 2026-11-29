@@ -90,3 +90,16 @@ video, #frame-image { position: absolute; inset: 0; width: 100%; height: 100%; o
   .receiver-shell { padding-block: 6px; }
   .receiver-preview { max-height: 70vh; }
 }
+
+.desk-active .preview, .desk-active #quality { display: none; }
+#desk-board canvas { display: block; width: 100%; height: auto; border-radius: 4px; outline: 1px solid var(--line); touch-action: none; cursor: crosshair; }
+.desk-tools, #desk-board form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 12px; }
+.desk-tools label, #desk-board form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+#desk-board form { border-top: 1px solid var(--line); padding-top: 16px; }
+#desk-board form label { flex: 1 1 230px; }
+#desk-board textarea { width: 100%; resize: vertical; padding: 8px; font: inherit; color: var(--ink); border: 1px solid #b8c2bb; border-radius: 5px; }
+#desk-board ol { list-style: none; padding: 0; margin: 8px 0; max-height: 23rem; overflow: auto; }
+#desk-board li { padding: 10px 0; border-top: 1px solid var(--line); }
+#desk-board small { color: var(--muted); }
+#desk-board pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 5px 0 8px; font-size: 14px; }
+#desk-board a { margin-left: 12px; color: var(--teal); }

@@ -1,3 +1,8 @@
+## Changes in beta 10
+
+- Desk board turns a phone or tablet into a shared sketchpad. Ink appears on both devices as you draw. Either device can export the board as PNG or undo its own strokes.
+- Send notes, code snippets and web links in the same session. Copy or open a note on the paired device. The board clears when the session ends.
+
 ## Changes in beta 9
 
 - A new icon, compact host console and simpler phone controls.

@@ -1,5 +1,6 @@
 // Optional browser integration test. The source is a synthetic animated canvas,
 // not a real screen or private content. This exercises an actual WebRTC stream.
+import { checkDeskBoard } from './desk-flow.mjs';
 import { createRequire } from 'node:module';
 import { strict as assert } from 'node:assert';
 import { createApp, localAddresses } from '../src/index.mjs';
@@ -138,6 +139,12 @@ try {
       }));
       throw error;
     });
+    if (capability === 'camera') {
+      await host.locator('#studio').click();
+      assert.ok(await host.locator('body').evaluate(el => el.classList.contains('studio')));
+      await host.keyboard.press('Escape');
+      assert.equal(await host.locator('body').evaluate(el => el.classList.contains('studio')), false);
+    }
     await viewer.locator('#disconnect').click();
     await host.locator('#create:enabled').waitFor();
   }
@@ -147,9 +154,26 @@ try {
   await viewer.goto(await invitation.inputValue());
   await viewer.locator('#join').click();
   await host.locator('#approve').click();
+  await host.evaluate(() => {
+    const port = { id: 'test', name: 'Test MIDI output', send: bytes => window.midiOutput.push(bytes) };
+    window.midiOutput = [];
+    const access = new EventTarget();
+    access.outputs = new Map([[port.id, port]]);
+    Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => access });
+  });
+  await host.locator('#enable-midi').click();
+  await host.locator('#midi-port').selectOption('test');
   await host.locator('#midi-host').waitFor({ state: 'visible' });
   await viewer.getByRole('button', { name: 'Pad 1', exact: true }).click();
   await host.getByText('128 · 36 · 0').waitFor();
+  assert.deepEqual(await host.evaluate(() => window.midiOutput.slice(-2)), [[144,36,100],[128,36,0]]);
+  await viewer.evaluate(() => {
+    const sensor = class extends Event {};
+    Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: sensor });
+  });
+  await viewer.locator('#enable-tilt').click();
+  await viewer.evaluate(() => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: 90 })));
+  await host.getByText('176 · 16 · 127').waitFor();
   await viewer.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
   await host.locator('#capability').selectOption('files');
@@ -191,6 +215,8 @@ try {
   });
   await host.locator('#stop').click();
   await viewer.locator('#join-card').waitFor();
+  if (testLan) await host.locator('#address').selectOption('http://' + addresses[0] + ':' + server.address().port);
+  await checkDeskBoard(host, viewer);
   assert.deepEqual(pageErrors, []);
   console.log('Browser integration passed for display, camera, microphone, speakers, MIDI and files.');
 } finally {

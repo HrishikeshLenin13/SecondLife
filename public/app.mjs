@@ -1,5 +1,6 @@
 import { FrameDisplay } from './compat.mjs';
 import { QrCode } from './vendor/qrcode.mjs';
+import { DeskBoard } from './desk.mjs';
 import { FileShelf } from './files.mjs';
 import { ControlSurface } from './controls.mjs';
 import { DisplayPeer } from './peer.mjs';
@@ -77,9 +78,10 @@ function createFrameDisplay(current) {
     },
   });
 }
-const channelLabels = { controls: 'secondlife-midi-v1', files: 'secondlife-files-v1' };
+const channelLabels = { desk: 'secondlife-desk-v1', controls: 'secondlife-midi-v1', files: 'secondlife-files-v1' };
 
 function attachChannel(capability, channel) {
+  if (capability === 'desk') return new DeskBoard($('desk-board'), role, channel, status);
   return capability === 'files' ? new FileShelf($('file-shelf'), channel) : new ControlSurface(role, channel, status);
 }
 
@@ -293,7 +295,7 @@ function startPolling() {
             } else {
               show('share', false);
               setupPeer(); startStats();
-              status('Waiting for your paired device to start its ' + current.capability + '.');
+              status(current.capability === 'desk' ? 'Connecting the shared board…' : 'Waiting for your paired device to start its ' + current.capability + '.');
             }
           } else {
             show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
@@ -314,7 +316,7 @@ function startPolling() {
                 const channel = await setupPeer().startChannel(channelLabels[current.capability]);
                 if (session !== current) return;
                 controls = attachChannel(current.capability, channel);
-                status(current.capability === 'files' ? 'Choose a file to offer.' : 'Use the pads or sliders to send MIDI controls.');
+                if (current.capability !== 'desk') status(current.capability === 'files' ? 'Choose a file to offer.' : 'Use the pads or sliders to send MIDI controls.');
               } else {
               show('camera-options', current.capability === 'camera');
               $('capture').textContent = 'Start ' + current.capability;
@@ -385,6 +387,10 @@ function syncCapabilitySelection() {
   }
   if ($('capability').selectedOptions[0]?.disabled) $('capability').value = 'display';
   show('display-settings', $('capability').value === 'display');
+  if ($('capability').value === 'desk') {
+    $('capability-hint').textContent = 'Draw together and send notes or links in one session. No screen or camera access needed.';
+    return;
+  }
   $('capability-hint').textContent = sameComputer(address)
     ? 'For testing, open the invitation in another tab on this computer.'
     : secure
