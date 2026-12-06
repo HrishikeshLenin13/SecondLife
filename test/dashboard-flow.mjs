@@ -64,7 +64,7 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
     const route = '**/status?*';
     const outage = async r => { count++; await r.abort('failed'); };
     await device.route(route, outage);
-    await device.getByText('Connection interrupted.', { exact: false }).waitFor();
+    await device.locator('#receiver-status').filter({ hasText: 'Connection interrupted.' }).waitFor();
     assert.ok(await choice.isDisabled());
     assert.ok(await device.locator('#read-briefing').isDisabled());
     await host.locator('#task-title').fill('New task while offline');

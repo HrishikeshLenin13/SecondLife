@@ -101,7 +101,7 @@ export class DashboardBriefing {
       this.stop();
       this.readButton.disabled = true;
       this.announceButton.disabled = true;
-      this.summary.textContent = 'Connection interrupted. Reconnecting…';
+      this.summary.textContent = 'Reconnecting to host…';
       document.title = 'Reconnecting · SecondLife';
     }
   }

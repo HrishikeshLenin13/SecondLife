@@ -8,7 +8,7 @@
 
 **Put a spare phone or tablet to work on your desk.**
 
-Use a spare device as a display, camera, microphone, speaker, or MIDI control surface. Use Desk board to sketch together, move links and code snippets between devices, and export your drawing. You can also transfer files. No required cloud account, subscription, or server-side video relay.
+Follow a build and answer a coding agent’s questions from a spare phone. You can also use a device as a display, camera, microphone, speaker, or MIDI control surface. Use Desk board to sketch together, move links and code snippets between devices, and export your drawing. You can also transfer files. No required cloud account, subscription, or server-side video relay.
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
@@ -18,6 +18,7 @@ Use a spare device as a display, camera, microphone, speaker, or MIDI control su
 
 | Capability | How it works | Current validation |
 | --- | --- | --- |
+| Task dashboard | Track commands, hear a briefing, and answer questions from your coding agent | CLI and MCP tests, with browser flow and speech integration tests |
 | Display | Share a screen or window to a browser | Chromium and Firefox integration |
 | Compatibility display | Send the latest JPEG frame via the local host | WebKit integration, HTTPS required over Wi-Fi |
 | Extended monitor | Create a native virtual monitor on Apple Silicon macOS | Monitor lifecycle CI |
@@ -31,9 +32,26 @@ Physical devices still need field verification. The release ZIPs are unsigned. S
 
 ## Put a build on your spare screen
 
-From a checkout, run `npm start -- --lan --open` on your computer. Choose **Task dashboard · builds and progress**, create an invitation, scan it on your phone, and approve the matching code. Enter a task name and click **Post update**. Reuse the title to update that card. Each dashboard holds the eight most recently updated tasks in memory until disconnect or expiry. Use a trusted local network, since an HTTP dashboard sends its card text over HTTP.
+Install the CLI with Node.js 20 or newer and start the host. If an older SecondLife host is running, stop it first with Ctrl+C in its terminal.
 
-To post from an MCP client on the host computer, run `npm ci --prefix integrations/mcp` once. Register this stdio server in your client's MCP settings, replacing the example path with the absolute path to your checkout:
+```sh
+npm install --global https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.12/secondlife-0.2.0-beta.12.tgz
+secondlife --lan --open
+```
+
+1. Select **Task dashboard · builds and progress** on the host, then pair a phone on the same trusted Wi-Fi.
+2. In another terminal, run `secondlife track --title "Unit tests" -- npm test` from your project. The phone shows the run, its exit status and elapsed time.
+3. Tap **Read briefing** on the phone to hear pending work, or enable **Spoken updates** to hear new questions and task results. Use **Ask your device** on the host to send a question and try a reply.
+
+Spoken briefings require an on-device English voice exposed by the receiving browser. The visual dashboard works independently of speech. Keep the receiver tab open and visible for timely spoken updates. **Keep screen awake** is available when the browser supports it.
+
+The tracker preserves the command’s terminal input, output and exit code. Each run gets its own card. With multiple approved dashboards, use `--session ID` before `--` to select the ID on the host. SecondLife sends task status, title and elapsed time. Command arguments, output and environment variables stay on the computer.
+
+The dashboard keeps eight recent tasks and eight questions in memory. An open receiver tab retries brief Wi-Fi interruptions. Closing the session, reloading the paired page or restarting the host requires pairing again. HTTP carries task text and replies in cleartext, so use trusted Wi-Fi. For a custom port or HTTPS, set `SECONDLIFE_ORIGIN` on the computer running the tracker or adapter.
+
+### Connect a coding agent over MCP
+
+The repository and desktop ZIPs include the optional adapter. Open the SecondLife folder on the computer running your MCP client and run `npm ci --ignore-scripts --prefix integrations/mcp` once with Node.js 20 or newer. Register the stdio server in your client's MCP settings. In the JSON example, replace the path with the absolute path to your SecondLife folder.
 
 ```json
 {
@@ -46,7 +64,17 @@ To post from an MCP client on the host computer, run `npm ci --prefix integratio
 }
 ```
 
-Ask the client to “post a running task called Unit tests to SecondLife, run my tests, and update that card with the result.” The adapter publishes the title, state, optional detail and percentage supplied by the client. With multiple approved dashboards, pass the session ID printed on the host. Local scripts can also POST the same JSON to `/api/host/dashboard` with the matching Origin and JSON content type. The host accepts updates from local processes while a dashboard is approved. For a custom port or trusted HTTPS, set `SECONDLIFE_ORIGIN` in the adapter environment.
+Try this after pairing a dashboard.
+
+> Run this project’s tests and put the result on my SecondLife dashboard. If a test fails, ask my phone whether I want a short summary or the full failure report. Wait for my choice before writing the report.
+
+| MCP tool | What it does |
+| --- | --- |
+| `publish_task` | Sends the title, state and optional progress or detail. Reuse the same `taskId` to update a specific run. |
+| `ask_on_device` | Shows two to four choices and returns a session ID and question ID. Reuse a `requestId` to retry the same question. |
+| `get_device_answer` | Takes both IDs and returns the status and selected text when available. Each call can wait up to 15 seconds. |
+
+The agent runs tests using its own tools. SecondLife delivers the status and your choice. Questions expire after ten minutes. If you have multiple approved dashboards, pass the session ID from the host. Local automation can also use the [dashboard endpoints](docs/architecture.md#dashboard-sessions).
 
 ## Try Desk board
 
@@ -59,12 +87,12 @@ The board uses a direct, ordered WebRTC data channel. Drawings and notes live in
 If Node.js 20 or newer and npm are already installed, start Wi-Fi sharing from Terminal with the source-only release. It uses your existing Node installation and opens the host page. Leave Terminal open during sharing.
 
 ```sh
-npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.11/secondlife-0.2.0-beta.11.tgz -- secondlife --lan --open
+npm exec --yes --package=https://github.com/HrishikeshLenin13/SecondLife/releases/download/v0.2.0-beta.12/secondlife-0.2.0-beta.12.tgz -- secondlife --lan --open
 ```
 
 After pairing, click **Share entire screen**, select **Entire Screen** in the browser picker, click the display thumbnail and confirm **Share**. The receiver follows visible changes on that display, including switching tabs or apps. In Chrome, **Choose browser tab** shares a single webpage. If capture fails, the host keeps the receiver paired and shows the browser's reason beside the picker button. Screen capture requires your approval for each new capture.
 
-Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned. If macOS blocks the optional `secondlife-display` helper, dismiss the dialog with **Done**. In beta 5, the host stays open. Pair normally and choose an existing screen or window. On an older build, open **Start on Wi-Fi.command** to start that mode.
+Download a [beta build](https://github.com/HrishikeshLenin13/SecondLife/releases), extract the ZIP, and launch **Start on Wi-Fi** (Linux: `start-on-wifi.sh`). Each ZIP includes Node. On Apple Silicon macOS, **Start extended monitor** launches the host and creates a virtual screen together. Close the launcher or press Ctrl+C to release the monitor. The beta archives are unsigned. If macOS blocks the optional `secondlife-display` helper, dismiss the dialog with **Done**. The host stays open so you can pair normally and share an existing screen or window.
 
 With Node.js and Git installed, you can launch directly from GitHub:
 

@@ -1,3 +1,10 @@
+## Changes in beta 12
+
+- Use Desk briefing on a spare phone to see unanswered questions, blocked tasks and progress. On supported browsers, turn on spoken updates or ask for a briefing using an on-device voice.
+- Follow a local command with `secondlife track --title "Unit tests" -- npm test`. Runs with the same title get independent cards and report the real exit status.
+- Answer questions on the phone from the host or an MCP client and recover the same dashboard after a temporary network interruption.
+- Desktop archives include the optional MCP adapter. The host and tracker continue to use built-in Node modules.
+
 ## Changes in beta 11
 
 - Pair a spare device as a task dashboard. Update cards from the host form, local build scripts or the optional MCP adapter in the source checkout.

@@ -1,6 +1,6 @@
 {
   "name": "secondlife",
-  "version": "0.2.0-beta.11",
+  "version": "0.2.0-beta.12",
   "private": true,
   "description": "Give the devices you already own a second life.",
   "type": "module",
@@ -24,6 +24,9 @@
     "public",
     "native",
     "docs",
+    "integrations/mcp/server.mjs",
+    "integrations/mcp/package.json",
+    "integrations/mcp/package-lock.json",
     "README.md",
     "LICENSE",
     "THIRD_PARTY.md"

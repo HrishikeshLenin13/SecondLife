@@ -17,9 +17,14 @@ Use the exact beta ZIP for your host architecture. Note the host and spare devic
 | MIDI and tilt | Selected physical or virtual output receives pad notes and CC values, including note release |
 | Files | Matching source and destination bytes, declined offer and interrupted transfer |
 | Desk board | Draw on both devices, undo one stroke, open a shared URL, copy a multiline note, and check the saved PNG on the receiving device |
+| Task dashboard | Track a command, answer a question, and confirm the phone recovers after losing and regaining Wi-Fi |
+| Spoken briefing | Select an on-device voice, hear a briefing, toggle updates and check that disconnect stops speech |
 | Network recovery | Interrupt Wi-Fi, confirm capture stops, reconnect with a fresh invitation |
 | Long session | Record duration, battery use, reconnect behavior and observed heat or latency |
 
 Report results with `pass`, `fail` or `unavailable` for each tested combination. Omit invitation links and private content.
 
 The receiver interoperability job tests Firefox using WebRTC and WebKit using the compatibility JPEG display mode. Direct WebRTC to WebKit failed to establish ICE connectivity in earlier Linux and macOS CI runs; it remains experimental on that engine. Physical Safari/iOS compatibility still needs a real-device check.
+
+
+The dashboard tests cover real tracked commands, overlapping titles, failed exits, interrupted polling and the MCP question and reply round trip. The browser fixture supplies local and remote voice profiles and records utterances to test opt-in behavior, question content, task results, and duplicate suppression. Audible output depends on the receiver's installed voices and is part of physical-device acceptance.

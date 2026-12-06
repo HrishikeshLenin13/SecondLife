@@ -81,6 +81,10 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copytree(ROOT / item, app / item)
     for item in ['README.md', 'THIRD_PARTY.md', 'LICENSE', 'package.json']:
         shutil.copy2(ROOT / item, app / item)
+    adapter = Path('integrations/mcp')
+    (app / adapter).mkdir(parents=True)
+    for filename in ['package.json', 'package-lock.json', 'server.mjs']:
+        shutil.copy2(ROOT / adapter / filename, app / adapter / filename)
     notices = app / 'licenses'
     notices.mkdir()
     exe = 'node.exe' if HOST == 'Windows' else 'node'
