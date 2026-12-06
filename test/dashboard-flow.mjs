@@ -37,7 +37,7 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
     assert.deepEqual(await device.evaluate(() => window.testSpeech), []);
     await device.getByRole('button', { name: 'Spoken updates' }).click();
   }
-  await host.locator('#dashboard summary').click();
+  await host.getByText('Ask your device', { exact: true }).click();
   const form = host.locator('#question-form');
   await form.getByLabel('Question', { exact: true }).fill('Which report should I prepare?');
   await form.getByLabel('First choice').fill('Summary');
@@ -92,6 +92,28 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
     assert.ok(speech.every(([, local]) => local));
     assert.equal(speech.filter(([text]) => text.startsWith('1 new question.')).length, 1);
   }
+  await host.getByText('Test a web app on this device', { exact: true }).click();
+  const check = host.locator('#check-form');
+  await check.getByLabel('App URL', { exact: false }).fill('https://example.org/demo');
+  await check.getByLabel('What should the tester verify?').fill('Can you find Save?');
+  await check.getByRole('button').click();
+  const row = device.locator('#device-questions li').filter({ hasText: 'Can you find Save?' });
+  assert.equal(await row.getByRole('link').getAttribute('href'), 'https://example.org/demo');
+  await device.context().route('https://example.org/demo', r => r.fulfill({ contentType: 'text/html', body: '<button>Save</button>' }));
+  const [target] = await Promise.all([device.waitForEvent('popup'), row.getByRole('link').click()]);
+  await target.getByRole('button', { name: 'Save' }).click();
+  await target.close();
+  await row.locator('textarea').fill('Save is clipped in landscape.');
+  await row.getByRole('button', { name: 'Fail', exact: true }).click();
+  await host.getByText('Save is clipped in landscape.', { exact: true }).waitFor();
+  const [download] = await Promise.all([host.waitForEvent('download'), host.getByRole('button', { name: 'Download test report' }).click()]);
+  const stream = await download.createReadStream();
+  const parts = [];
+  for await (const part of stream) parts.push(part);
+  const report = JSON.parse(Buffer.concat(parts).toString());
+  assert.equal(report.result, 'Fail');
+  assert.equal(report.note, 'Save is clipped in landscape.');
+  assert.equal(report.receiverViewport.width, await device.evaluate(() => innerWidth));
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
   assert.equal(await host.locator('#device-questions li').count(), 0);

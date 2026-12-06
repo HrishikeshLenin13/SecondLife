@@ -1,3 +1,7 @@
+## Changes in beta 13
+
+Send a web app and a specific test instruction to a paired phone. The tester can open the target, record a verdict and add a note. Download the report as JSON on the host or read it from an MCP client.
+
 ## Changes in beta 12
 
 - Use Desk briefing on a spare phone to see unanswered questions, blocked tasks and progress. On supported browsers, turn on spoken updates or ask for a briefing using an on-device voice.

@@ -16,7 +16,7 @@ test('MCP task publication follows dashboard approval and revocation', async t =
   await client.connect(new StdioClientTransport({ command: process.execPath,
     args: [fileURLToPath(new URL('./server.mjs', import.meta.url))], env: { SECONDLIFE_ORIGIN: origin } }));
   t.after(() => client.close());
-  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['publish_task', 'ask_on_device', 'get_device_answer']);
+  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['publish_task', 'ask_on_device', 'request_device_check', 'get_device_answer']);
   const call = (args = {}) => client.callTool({ name: 'publish_task', arguments: { title: 'Compile', state: 'running', ...args } });
   const api = async (path, body, token) => {
     const res = await fetch(origin + path, { method: body ? 'POST' : 'GET',

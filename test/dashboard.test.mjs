@@ -79,3 +79,20 @@ test('approval, viewer credentials, target selection, expiry and disconnect appl
   now = 501;
   assert.throws(() => broker.localDashboard(b.id), fails(409));
 });
+
+
+test('device checks validate the destination and retain the original submitted report on retries', () => {
+  const board = new Dashboard('board', () => 100);
+  const input = { question: 'Can you tap Save?', testUrl: 'https://example.org', requestId: 'test-save' };
+  for (const testUrl of ['javascript:alert(1)', 'http://localhost:3000', 'https://u:p@example.org']) {
+    assert.throws(() => board.ask({ ...input, testUrl }), fails(400));
+  }
+  const sent = board.ask(input);
+  assert.deepEqual(board.ask(input), sent);
+  assert.throws(() => board.ask({ ...input, testUrl: 'https://example.org/other' }), fails(409));
+  const reply = { questionId: sent.questionId, choice: 'Fail' };
+  assert.throws(() => board.answer(reply), fails(400));
+  const result = board.answer({ ...reply, observation: { width: 390, height: 844, note: 'Clipped' } });
+  assert.deepEqual(result.observation, { width: 390, height: 844, note: 'Clipped', receivedAt: 100 });
+  assert.deepEqual(board.answer(reply), result);
+});

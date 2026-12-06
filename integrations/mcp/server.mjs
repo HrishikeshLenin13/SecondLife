@@ -30,6 +30,12 @@ server.registerTool('ask_on_device', {
     choices: z.array(z.string().trim().min(1).max(80)).min(2).max(4) },
 }, result(input => dashboard.ask(input)));
 
+server.registerTool('request_device_check', {
+  description: 'Ask a human to test a phone-reachable web app on the paired device. Read the result and observation using get_device_answer.',
+  inputSchema: { sessionId: destination, requestId: key.optional(), testUrl: z.string().url().max(2048),
+    question: z.string().trim().min(1).max(240) },
+}, result(input => dashboard.ask(input)));
+
 server.registerTool('get_device_answer', {
   description: 'Read the human selection. Status is pending, answered, or expired. A pending or expired question supplies no decision.',
   inputSchema: { sessionId, questionId: z.string().uuid(), waitSeconds: z.number().int().min(0).max(15).optional() },

@@ -49,7 +49,18 @@ export class Dashboard {
     return { sessionId: this.sessionId, taskId, title, state };
   }
 
-  ask({ question, choices, requestId }) {
+  ask({ question, choices, requestId, testUrl }) {
+    if (testUrl !== undefined) {
+      let url;
+      try { url = new URL(testUrl); } catch {}
+      if (typeof testUrl !== 'string' || testUrl.length > 2048 || !url ||
+          !['https:', 'http:'].includes(url.protocol) || url.username || url.password ||
+          /^(localhost\.?|127\.|0\.0\.0\.0$|\[::1\]$)/i.test(url.hostname)) {
+        throw new BrokerError(400, 'Use a phone-reachable HTTP or HTTPS address without embedded credentials.');
+      }
+      testUrl = url.href;
+      choices = ['Pass', 'Fail', 'Could not test'];
+    }
     if (!validText(question, 240) || !Array.isArray(choices) || choices.length < 2 || choices.length > 4 ||
         choices.some(label => !validText(label, 80))) {
       throw new BrokerError(400, 'Supply a question (up to 240 characters) and two to four distinct choices (up to 80 characters each).');
@@ -61,7 +72,7 @@ export class Dashboard {
       if (!validId(requestId)) throw new BrokerError(400, 'Invalid request ID.');
       const existing = this.questions.find(q => q.requestId === requestId);
       if (existing) {
-        if (existing.question !== question || JSON.stringify(existing.choices) !== JSON.stringify(choices)) {
+        if (existing.testUrl !== testUrl || existing.question !== question || JSON.stringify(existing.choices) !== JSON.stringify(choices)) {
           throw new BrokerError(409, 'That request ID already belongs to a different question.');
         }
         return this.describe(existing);
@@ -72,7 +83,7 @@ export class Dashboard {
       if (oldestFinished < 0) throw new BrokerError(429, 'Eight questions are awaiting replies. Wait for a reply or expiry.');
       this.questions.splice(oldestFinished, 1);
     }
-    const record = { questionId: randomUUID(), requestId, question, choices, answer: null, expiresAt: this.clock() + questionLifetime };
+    const record = { questionId: randomUUID(), requestId, question, choices, testUrl, answer: null, expiresAt: this.clock() + questionLifetime };
     this.questions.push(record);
     return this.describe(record);
   }
@@ -83,16 +94,24 @@ export class Dashboard {
     return record;
   }
 
-  describe({ questionId, question, choices, answer, expiresAt }) {
+  describe({ questionId, question, choices, answer, expiresAt, testUrl, observation }) {
     const status = answer !== null ? 'answered' : this.clock() >= expiresAt ? 'expired' : 'pending';
-    return { sessionId: this.sessionId, questionId, question, choices, status, answer, expiresAt };
+    return { sessionId: this.sessionId, questionId, question, choices, status, answer, expiresAt, ...(testUrl && { testUrl, observation }) };
   }
 
-  answer({ questionId, choice }) {
+  answer({ questionId, choice, observation }) {
     const record = this.findQuestion(questionId);
     if (!record.choices.includes(choice)) throw new BrokerError(400, 'Choose one of the displayed answers.');
     if (record.answer === null) {
       if (record.expiresAt <= this.clock()) throw new BrokerError(410, 'Question expired.');
+      if (record.testUrl) {
+        const { width, height, note } = observation || {};
+        if (![width, height].every(n => Number.isSafeInteger(n) && n > 0 && n <= 32768) ||
+            typeof note !== 'string' || note.length > 500) {
+          throw new BrokerError(400, 'Include the receiver viewport and a note of up to 500 characters.');
+        }
+        record.observation = { width, height, note: note.trim(), receivedAt: this.clock() };
+      }
       record.answer = choice;
     } else if (record.answer !== choice) {
       throw new BrokerError(409, 'This question already has a reply.');
