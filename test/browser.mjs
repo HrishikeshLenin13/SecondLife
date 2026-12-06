@@ -142,6 +142,7 @@ try {
     await viewer.locator('#join').click();
     await host.locator('#approve').click();
     await viewer.locator('#capture').click();
+    if (capability === 'microphone') await host.getByRole('button', { name: 'Listen', exact: true }).click();
     await host.waitForFunction(kind => {
       const player = document.querySelector('video');
       return player.currentTime > 0 && player.srcObject?.getTracks().some(track => track.kind === kind && track.readyState === 'live');
@@ -235,10 +236,11 @@ try {
   await host.locator('#share').click();
   await host.getByText('No tab audio source was available.', { exact: false }).waitFor();
   await host.locator('#share').click();
+  await viewer.getByRole('button', { name: 'Listen', exact: true }).click();
   await viewer.waitForFunction(() => {
     const player = document.querySelector('video');
     const tracks = player.srcObject?.getTracks();
-    return player.currentTime > 0 && tracks?.length === 1 && tracks[0].kind === 'audio';
+    return !player.muted && player.currentTime > 0 && tracks?.length === 1 && tracks[0].kind === 'audio';
   });
   await host.locator('#stop').click();
   await viewer.locator('#join-card').waitFor();

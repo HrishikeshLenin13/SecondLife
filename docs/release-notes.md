@@ -1,3 +1,7 @@
+## Changes in beta 14
+
+Tap **Listen** on the receiving device to start audible playback for shared tab audio or microphone sessions.
+
 ## Changes in beta 13
 
 Send a web app and a specific test instruction to a paired phone. The tester can open the target, record a verdict and add a note. Download the report as JSON on the host or read it from an MCP client.

@@ -103,9 +103,11 @@ function setupPeer() {
       video.hidden = false;
       if (role === 'host' && current.capability === 'camera') show('studio', true);
       show('placeholder', false);
-      if ($('fullscreen')) $('fullscreen').disabled = false;
-      if (current.capability === 'speakers') status('Tab audio connected. Use the player volume control to listen.');
-      if (current.capability === 'microphone') status('Microphone connected. Use the player volume control to listen.');
+      if ($('fullscreen')) $('fullscreen').disabled = current.capability === 'speakers';
+      if (['speakers', 'microphone'].includes(current.capability)) {
+        $('listen-audio').hidden = false;
+        return;
+      }
       const promptPlay = () => { if (session === current) status('Tap the video play button to view.'); };
       video.play().catch(promptPlay);
       // Some browser engines need a second play request after the first decoded track arrives.
@@ -197,6 +199,7 @@ function clearMedia() {
     for (const track of stream.getTracks()) track.stop();
     stream = null;
   }
+  if ($('listen-audio')) $('listen-audio').hidden = true;
   video.srcObject = null;
   video.hidden = true;
   show('placeholder');
@@ -643,7 +646,7 @@ async function hostInit() {
       video.muted = true;
       show('share', false); show('share-tab', false); show('stop');
       badge('stream-badge', 'CONNECTING', false);
-      status('Starting direct video stream…');
+      status(current.capability === 'speakers' ? 'Starting tab audio…' : 'Starting direct video stream…');
       if (current.capability === 'display-compat') {
         frameDisplay = createFrameDisplay(current);
         frameDisplay.startSender();
@@ -791,6 +794,20 @@ addEventListener('pagehide', () => {
   session = null; generation++;
   clearTimeout(pollTimer); clearMedia();
   void terminateSignal(current);
+});
+
+$('listen-audio').addEventListener('click', async () => {
+  const current = session;
+  video.muted = false;
+  try {
+    await video.play();
+    if (session === current) {
+      $('listen-audio').hidden = true;
+      status(current.capability === 'speakers' ? 'Playing shared tab audio.' : 'Playing the shared microphone.');
+    }
+  } catch {
+    if (session === current) status('Playback did not start. Tap Listen again.', true);
+  }
 });
 
 if (role === 'host') void hostInit();

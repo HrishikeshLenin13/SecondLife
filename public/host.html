@@ -6,7 +6,7 @@
   <title>SecondLife — Host</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
 </head>
 <body data-role="host">
-  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Host</span><span class="version">0.2.0 · beta 13</span></header>
+  <header class="topbar"><div class="brand"><img src="/icon.svg" alt="" width="32" height="32"><span>SecondLife</span></div><span class="top-role">Host</span><span class="version">0.2.0 · beta 14</span></header>
   <main class="shell">
     <div class="page-title"><h1>Device sharing</h1><p>Pair a device on the same Wi-Fi to start a session.</p></div>
     <div class="grid">
@@ -79,7 +79,7 @@
       <section id="desk-board" aria-label="Desk board" hidden></section>
         <section id="midi-host" hidden><h3>MIDI control surface</h3><p>Latest message <output id="midi-value">Waiting for input</output></p><button id="enable-midi" class="button secondary">Connect MIDI output</button><label for="midi-port">Output port</label><select id="midi-port"><option>Select a MIDI output</option></select></section>
         <section id="file-shelf" hidden><h3>Share a file</h3><label>Choose a file up to 64 MiB<input type="file" data-file="input"></label><button data-file="offer" class="button secondary">Offer file</button><p data-file="status" role="status"></p><button class="button primary" data-file="accept" hidden>Accept file</button><button class="button secondary" data-file="decline" hidden>Decline file</button><a data-file="save" hidden>Save file</a></section>
-      <button id="exit-studio" class="button secondary">Exit clean output</button><div class="preview-footer"><button id="studio" hidden class="button secondary">Clean camera output</button><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Share entire screen <span aria-hidden="true">↗</span></button><button id="share-tab" class="button secondary" hidden>Choose browser tab</button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
+      <button id="exit-studio" class="button secondary">Exit clean output</button><div class="preview-footer"><button id="listen-audio" class="button primary" hidden>Listen</button><button id="studio" hidden class="button secondary">Clean camera output</button><span id="quality">No stream yet</span><button id="share" class="button primary" disabled>Share entire screen <span aria-hidden="true">↗</span></button><button id="share-tab" class="button secondary" hidden>Choose browser tab</button><button id="stop" class="button danger" hidden>Stop sharing</button></div>
         <p id="source-label" class="hint" role="status" hidden></p>
         <div id="capture-feedback" hidden>
           <p id="capture-reason" class="status" role="status"></p>
