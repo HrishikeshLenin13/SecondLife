@@ -18,8 +18,15 @@
       <div class="card-header"><h2>Session</h2><div id="receiver-state" class="pill"><span class="dot"></span> CONNECTING</div></div>
       <div class="preview receiver-preview"><div class="preview-empty" id="placeholder"><strong>Waiting for the host</strong><span>Choose a screen or window on your host computer.</span></div><img id="frame-image" alt="Shared display" hidden><video id="video" autoplay muted playsinline controls hidden></video></div>
       <section id="dashboard" hidden>
-        <h3>Task dashboard</h3>
-        <p id="dashboard-id" class="hint"></p>
+        <div id="desk-briefing">
+          <h3>Desk briefing</h3>
+          <p id="briefing-summary" role="status"></p>
+          <div class="briefing-actions">
+            <button id="read-briefing" type="button" class="button secondary" disabled>Read briefing</button>
+            <button id="speak-updates" type="button" class="button secondary" aria-pressed="false" disabled>Spoken updates</button>
+          </div>
+          <p id="briefing-status" class="hint" role="status"></p>
+        </div>
         <section id="questions-section" hidden>
           <h4>Questions</h4>
           <ul id="device-questions" aria-live="polite"></ul>

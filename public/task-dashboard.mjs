@@ -1,3 +1,5 @@
+import { DashboardBriefing } from './briefing.mjs';
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -23,6 +25,8 @@ export class TaskDashboard {
     this.cardsKey = null;
     this.events = new AbortController();
     const options = { signal: this.events.signal };
+    const briefing = root.querySelector('#desk-briefing');
+    this.briefing = briefing ? new DashboardBriefing(briefing, this.events.signal) : null;
     const taskForm = root.querySelector('#task-form');
     const questionForm = root.querySelector('#question-form');
     if (taskForm) taskForm.addEventListener('submit', async e => {
@@ -69,7 +73,10 @@ export class TaskDashboard {
       const result = await this.reply({ questionId: id, choice });
       // A poll started before this POST may still carry the pending version.
       // Once confirmed, a decision can never transition back to pending.
-      if (!this.events.signal.aborted) this.renderQuestion(result);
+      if (!this.events.signal.aborted) {
+        this.renderQuestion(result);
+        this.renderBriefing();
+      }
     } catch (error) {
       if (!this.events.signal.aborted) this.onError(error.message);
     } finally {
@@ -88,6 +95,7 @@ export class TaskDashboard {
   setOnline(online) {
     if (this.online === online) return;
     this.online = online;
+    this.briefing?.setOnline(online);
     for (const id of this.questionRows.keys()) this.setButtons(id);
     for (const form of this.root.querySelectorAll('form')) {
       form.querySelector('fieldset').disabled = !online;
@@ -116,7 +124,7 @@ export class TaskDashboard {
         q.status === 'expired' ? 'Expired without an answer' : 'Waiting for a reply';
       row.append(element('span', label, 'hint'));
     }
-    this.questionRows.set(id, { row, status: q.status });
+    this.questionRows.set(id, { row, status: q.status, question: q });
     if (!existing) this.root.querySelector('#device-questions').prepend(row);
     this.setButtons(id);
   }
@@ -151,10 +159,17 @@ export class TaskDashboard {
     }
     for (const q of questions) this.renderQuestion(q);
     this.root.querySelector('#questions-section').hidden = !questions.length;
+    this.cards = cards;
+    this.renderBriefing();
+  }
+
+  renderBriefing() {
+    this.briefing?.render({ cards: this.cards ?? [], questions: Array.from(this.questionRows.values(), entry => entry.question) });
   }
 
   close() {
     this.events.abort();
+    this.briefing?.close();
     this.questionRows.clear();
     for (const list of this.root.querySelectorAll('ul')) list.replaceChildren();
     for (const form of this.root.querySelectorAll('form')) {

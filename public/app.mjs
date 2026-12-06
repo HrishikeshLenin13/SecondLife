@@ -185,7 +185,7 @@ let dashboard = null;
 
 function clearMedia() {
   dashboard?.close(); dashboard = null;
-  $('dashboard-id').textContent = '';
+  if ($('dashboard-id')) $('dashboard-id').textContent = '';
   show('dashboard', false);
   document.body.classList.remove('dashboard-active');
   releaseWakeLock();
@@ -303,7 +303,6 @@ function startPolling() {
             } else {
               show('join-card', false); show('receiver-card'); show('viewer-code-panel', false);
               show('wake', Boolean(navigator.wakeLock));
-              $('dashboard-id').textContent = 'Updates from your paired computer';
             }
             dashboard = new TaskDashboard($('dashboard'), {
               postTask: card => api('/api/host/dashboard', { body: { ...card, sessionId: current.id } }),

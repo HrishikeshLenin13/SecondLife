@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 
 export async function checkDashboard(host, device, { interrupt = false } = {}) {
+  if (interrupt) {
+    // Fake the platform voice list and audio sink. Pairing and all data use the real server.
+    await device.addInitScript(() => {
+      window.testSpeech = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      const engine = new EventTarget();
+      engine.getVoices = () => window.testVoices || [{ localService: false, lang: 'en-US' }];
+      engine.speak = utterance => {
+        window.testSpeech.push([utterance.text, utterance.voice.localService]);
+        setTimeout(() => utterance.onend(), 0);
+      };
+      engine.cancel = () => {};
+      Object.defineProperty(window, 'speechSynthesis', { value: engine });
+    });
+  }
   await host.locator('#capability').selectOption('dashboard');
   await host.locator('#create').click();
   await host.locator('#invite-panel').waitFor();
@@ -12,6 +27,16 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
   await host.locator('#task-title').fill('Build phone app');
   await host.getByRole('button', { name: 'Post update' }).click();
   await device.locator('#task-cards').getByText('Build phone app').waitFor();
+  await device.getByText('1 task running', { exact: true }).waitFor();
+  if (interrupt) {
+    assert.ok(await device.locator('#read-briefing').isDisabled(), 'Remote-only voices must be excluded');
+    await device.evaluate(() => {
+      window.testVoices = [{ localService: false, lang: 'en-US' }, { localService: true, lang: 'en-US' }];
+      speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    });
+    assert.deepEqual(await device.evaluate(() => window.testSpeech), []);
+    await device.getByRole('button', { name: 'Spoken updates' }).click();
+  }
   await host.locator('#dashboard summary').click();
   const form = host.locator('#question-form');
   await form.getByLabel('Question', { exact: true }).fill('Which report should I prepare?');
@@ -20,11 +45,19 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
   await form.getByRole('button', { name: 'Send question' }).click();
   const choice = device.getByRole('button', { name: 'Full report' });
   await choice.waitFor();
+  await device.getByText('1 question needs your answer', { exact: true }).waitFor();
+  assert.match(await device.title(), /^\(1\)/);
+  if (interrupt) {
+    await device.waitForFunction(() => window.testSpeech.some(([text]) => text.includes('Which report should I prepare?')));
+    await device.getByRole('button', { name: 'Read briefing' }).click();
+    await device.waitForFunction(() => window.testSpeech.some(([text]) => text.includes('1 question awaiting your answer.')));
+  }
   await choice.focus();
   await host.locator('#task-state').selectOption('done');
   await host.getByRole('button', { name: 'Post update' }).click();
   await device.locator('#task-cards').getByText('done', { exact: true }).waitFor();
   assert.equal(await device.locator('#task-cards li').count(), 1);
+  if (interrupt) await device.waitForFunction(() => window.testSpeech.some(([text]) => text === 'Build phone app is complete.'));
   assert.ok(await choice.evaluate(el => el === document.activeElement), 'Polling must preserve keyboard focus on the phone');
   if (interrupt) {
     let count = 0;
@@ -33,6 +66,7 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
     await device.route(route, outage);
     await device.getByText('Connection interrupted.', { exact: false }).waitFor();
     assert.ok(await choice.isDisabled());
+    assert.ok(await device.locator('#read-briefing').isDisabled());
     await host.locator('#task-title').fill('New task while offline');
     await host.getByRole('button', { name: 'Post update' }).click();
     await new Promise((resolve, reject) => {
@@ -51,6 +85,12 @@ export async function checkDashboard(host, device, { interrupt = false } = {}) {
   await choice.click();
   for (const page of [host, device]) {
     await page.locator('#device-questions').getByText('Answer · Full report', { exact: true }).waitFor();
+  }
+  assert.doesNotMatch(await device.title(), /^\(1\)/);
+  if (interrupt) {
+    const speech = await device.evaluate(() => window.testSpeech);
+    assert.ok(speech.every(([, local]) => local));
+    assert.equal(speech.filter(([text]) => text.startsWith('1 new question.')).length, 1);
   }
   await device.locator('#disconnect').click();
   await host.locator('#create:enabled').waitFor();
