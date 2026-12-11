@@ -114,6 +114,8 @@ cd secondlife
 npm start
 ```
 
+Run `npm start -- --version` from a source checkout or `secondlife --version` with the CLI installed to identify the build without starting the host. Include this version when reporting a compatibility issue.
+
 Open the host URL printed in your terminal. To try a spare device on the same trusted Wi-Fi, stop the server and run:
 
 ```bash

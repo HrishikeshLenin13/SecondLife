@@ -9,6 +9,8 @@ import { parseArgs, promisify } from 'node:util';
 import { Broker, BrokerError } from './broker.mjs';
 import { track, trackUsage } from './track.mjs';
 
+const packageManifest = new URL('../package.json', import.meta.url);
+
 const publicDir = new URL('../public/', import.meta.url);
 const assets = new Map([
   ['/host', ['host.html', 'text/html; charset=utf-8']],
@@ -210,8 +212,15 @@ export async function main(args = process.argv.slice(2)) {
     'tls-cert': { type: 'string' },
     'tls-key': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
+    version: { type: 'boolean', short: 'v' },
   }});
+  if (values.version) {
+    const { version } = JSON.parse(await readFile(packageManifest, 'utf8'));
+    console.log(version);
+    return;
+  }
   if (values.help) {
+    console.log('Report the installed version: npm start -- --version');
     console.log('Usage: npm start -- [--open] [--lan] [--port 4821] [--tls-cert FILE --tls-key FILE] [--extend --display-width 1920 --display-height 1080]');
     console.log(trackUsage);
     return;
