@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { briefing, spokenUpdate } from '../public/briefing.mjs';
+import { briefing, DashboardBriefing, spokenUpdate } from '../public/briefing.mjs';
 
 const q = { questionId: 'q1', status: 'pending', question: 'Which report?', choices: ['Summary', 'Details'] };
 const running = { taskId: 'a', title: 'Build', state: 'running' };
@@ -31,4 +31,50 @@ test('new terminal states alert once per task and prioritize failures when sever
   const after = snapshot([done, blocked]);
   assert.deepEqual(spokenUpdate(snapshot([running]), after), { text: 'Build is blocked. 1 other task changed.' });
   assert.equal(spokenUpdate(after, snapshot([blocked, { ...done, detail: '5 passed' }])), null);
+});
+
+
+test('reconnection refreshes the visible briefing without replaying missed speech', t => {
+  const voice = { localService: true, lang: 'en-US' };
+  const spoken = [];
+  const elements = new Map();
+  const root = { querySelector(id) {
+    if (!elements.has(id)) elements.set(id, { addEventListener() {}, setAttribute() {} });
+    return elements.get(id);
+  } };
+  const doc = { title: 'SecondLife' };
+  const win = {
+    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+    speechSynthesis: {
+      getVoices: () => [voice],
+      speak(speech) { spoken.push(speech.text); speech.onend(); },
+      addEventListener() {},
+      cancel() {},
+    },
+  };
+  const originals = Object.getOwnPropertyDescriptors(globalThis);
+  Object.defineProperties(globalThis, {
+    document: { configurable: true, value: doc },
+    window: { configurable: true, value: win },
+  });
+  t.after(() => {
+    for (const key of ['document', 'window']) {
+      if (originals[key]) Object.defineProperty(globalThis, key, originals[key]);
+      else delete globalThis[key];
+    }
+  });
+  const player = new DashboardBriefing(root, new AbortController().signal);
+  player.render(empty);
+  player.announcing = true;
+  player.setOnline(false);
+  player.setOnline(true);
+  player.syncControls(); // A voiceschanged event may arrive before the next poll.
+  assert.equal(elements.get('#read-briefing').disabled, true);
+  player.render(snapshot([done], [q]));
+  assert.equal(elements.get('#read-briefing').disabled, false);
+  assert.equal(doc.title, '(1) SecondLife');
+  assert.deepEqual(spoken, []);
+  player.render(snapshot([done], [q, { ...q, questionId: 'new', question: 'Next action?' }]));
+  assert.deepEqual(spoken, ['1 new question. Next action? Your choices are Summary, Details.']);
+  player.close();
 });

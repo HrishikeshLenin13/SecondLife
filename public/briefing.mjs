@@ -58,6 +58,7 @@ export class DashboardBriefing {
     this.summary = root.querySelector('#briefing-summary');
     this.snapshot = null;
     this.online = true;
+    this.awaitingSnapshot = true;
     this.announcing = false;
     this.active = null;
     this.next = null;
@@ -87,8 +88,8 @@ export class DashboardBriefing {
       this.announceButton.setAttribute('aria-pressed', 'false');
       this.stop();
     }
-    this.readButton.disabled = !voice || !this.online || !this.snapshot;
-    this.announceButton.disabled = !voice || !this.online;
+    this.readButton.disabled = !voice || !this.online || this.awaitingSnapshot;
+    this.announceButton.disabled = !voice || !this.online || this.awaitingSnapshot;
     const text = voice ? '' : 'Spoken briefings require an on-device English voice.';
     if (this.message.textContent !== text) this.message.textContent = text;
   }
@@ -99,6 +100,7 @@ export class DashboardBriefing {
     // Defer enabling manual speech to the next snapshot after a reconnect.
     if (!online) {
       this.stop();
+      this.awaitingSnapshot = true;
       this.readButton.disabled = true;
       this.announceButton.disabled = true;
       this.summary.textContent = 'Reconnecting to host…';
@@ -108,8 +110,10 @@ export class DashboardBriefing {
 
   render(snapshot) {
     if (!this.online) return;
-    const update = spokenUpdate(this.snapshot, snapshot);
-    const firstSnapshot = !this.snapshot;
+    // The first poll after reconnect is a fresh baseline, not a speech backlog.
+    const update = this.awaitingSnapshot ? null : spokenUpdate(this.snapshot, snapshot);
+    const refreshControls = this.awaitingSnapshot;
+    this.awaitingSnapshot = false;
     this.snapshot = snapshot;
     const summary = summarize(snapshot);
     const label = summary.awaiting.length ? quantified(summary.awaiting.length, 'question needs your answer', 'questions need your answer') :
@@ -119,7 +123,7 @@ export class DashboardBriefing {
     if (this.summary.textContent !== label) this.summary.textContent = label;
     const title = summary.awaiting.length ? '(' + summary.awaiting.length + ') ' + this.pageTitle : this.pageTitle;
     if (document.title !== title) document.title = title;
-    if (firstSnapshot || (this.online && this.readButton.disabled && this.voice())) this.syncControls();
+    if (refreshControls) this.syncControls();
     if (this.announcing && update) {
       if (!this.active) this.speak(update.text);
       else if (!this.next?.questionId || update.questionId) this.next = update;

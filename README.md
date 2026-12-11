@@ -47,7 +47,7 @@ Spoken briefings require an on-device English voice exposed by the receiving bro
 
 The tracker preserves the command’s terminal input, output and exit code. Each run gets its own card. With multiple approved dashboards, use `--session ID` before `--` to select the ID on the host. SecondLife sends task status, title and elapsed time. Command arguments, output and environment variables stay on the computer.
 
-The dashboard keeps eight recent tasks and eight questions in memory. An open receiver tab retries brief Wi-Fi interruptions. Closing the session, reloading the paired page or restarting the host requires pairing again. HTTP carries task text and replies in cleartext, so use trusted Wi-Fi. For a custom port or HTTPS, set `SECONDLIFE_ORIGIN` on the computer running the tracker or adapter.
+The dashboard keeps eight recent tasks and eight questions in memory. An open receiver tab retries brief Wi-Fi interruptions. On reconnect, it shows the current dashboard without replaying missed spoken notifications; tap **Read briefing** to catch up. Closing the session, reloading the paired page or restarting the host requires pairing again. HTTP carries task text and replies in cleartext, so use trusted Wi-Fi. For a custom port or HTTPS, set `SECONDLIFE_ORIGIN` on the computer running the tracker or adapter.
 
 ### Connect a coding agent over MCP
 
